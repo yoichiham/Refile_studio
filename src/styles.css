@@ -1217,6 +1217,11 @@ input[type='range'] {
   flex-shrink: 0;
 }
 
+/* 待機中は既定色のまま（明示しておかないと is-pending だけ規則が無く見落としやすい） */
+.batch-status.is-pending {
+  color: var(--text-faint);
+}
+
 .batch-status.is-running {
   color: var(--accent-text);
 }
@@ -1227,6 +1232,37 @@ input[type='range'] {
 
 .batch-status.is-error {
   color: var(--danger);
+}
+
+/* 失敗したファイルの内訳（件数だけでは「どれがなぜ失敗したか」が分からないため） */
+.failure-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.failure-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12.5px;
+}
+
+/* ファイル名と理由は「色を薄くする」ことでは区別しない。--text-muted も
+   opacity も、警告用の背景ではコントラストが AA を割るため
+   （実測：薄字にすると light 2.94:1 / dark 4.34:1）。
+   等幅＋太字と通常字という字形の差だけで区別し、色は警告文のまま継承する。 */
+.failure-name {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.failure-reason {
+  color: inherit;
 }
 
 .thumb-grid {
