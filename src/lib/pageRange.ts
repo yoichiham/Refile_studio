@@ -35,19 +35,21 @@ export function parsePageRange(input: string, totalPages: number): PageRangeResu
       const start = Number(rangeMatch[1]);
       const end = Number(rangeMatch[2]);
       if (start > end) return { error: PAGE_RANGE_FORMAT_ERROR };
+      // 展開する前に境界を判定する。後回しにすると "1-99999999" のような
+      // 入力で巨大な Set を構築してタブが落ちる（この関数は描画中に
+      // 毎キーストローク呼ばれるため、桁を1つ打ち間違えるだけで到達する）。
+      if (start < 1 || end > totalPages) return { error: PAGE_RANGE_BOUNDS_ERROR };
       for (let n = start; n <= end; n++) set.add(n);
     } else if (singleMatch) {
-      set.add(Number(singleMatch[1]));
+      const n = Number(singleMatch[1]);
+      if (n < 1 || n > totalPages) return { error: PAGE_RANGE_BOUNDS_ERROR };
+      set.add(n);
     } else {
       return { error: PAGE_RANGE_FORMAT_ERROR };
     }
   }
 
-  const pages = Array.from(set).sort((a, b) => a - b);
-  if (pages.some((n) => n < 1 || n > totalPages)) {
-    return { error: PAGE_RANGE_BOUNDS_ERROR };
-  }
-  return { pages };
+  return { pages: Array.from(set).sort((a, b) => a - b) };
 }
 
 /** ページ選択の要約文（「全12ページ」/「12ページ中5ページを選択」）。 */

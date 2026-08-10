@@ -71,6 +71,29 @@ describe('parsePageRange', () => {
     expect(parsePageRange('', 0)).toEqual({ error: PAGE_RANGE_BOUNDS_ERROR });
     expect(parsePageRange('1', 0)).toEqual({ error: PAGE_RANGE_BOUNDS_ERROR });
   });
+
+  // 範囲を展開してから境界判定すると、桁数を1つ増やすだけで所要時間とヒープが
+  // 10倍になりタブが落ちる。UI では描画中に毎キーストローク呼ばれるため、
+  // 「巨大な終端でも展開せずに即エラーを返す」ことを保証する。
+  it('総ページ数を大きく超える終端でも展開せず即座に範囲外エラー', () => {
+    const started = performance.now();
+    expect(parsePageRange('1-99999999', 10)).toEqual({ error: PAGE_RANGE_BOUNDS_ERROR });
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
+  it('終端の桁数を増やしても所要時間が増えない', () => {
+    const measure = (input: string) => {
+      const started = performance.now();
+      parsePageRange(input, 10);
+      return performance.now() - started;
+    };
+    measure('1-999'); // ウォームアップ（JIT の影響を除く）
+    expect(measure('1-999999999')).toBeLessThan(50);
+  });
+
+  it('開始が0の範囲指定も範囲外エラー', () => {
+    expect(parsePageRange('0-3', 10)).toEqual({ error: PAGE_RANGE_BOUNDS_ERROR });
+  });
 });
 
 describe('describePageSelection', () => {
