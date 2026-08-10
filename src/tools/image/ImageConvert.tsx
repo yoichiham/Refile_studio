@@ -541,9 +541,19 @@ export function ImageConvert() {
             ))}
           </ul>
 
+          {batch.error && <ErrorMessage>{batch.error}</ErrorMessage>}
+
           {batch.failures.length > 0 && !batch.busy && (
             <ErrorMessage tone="warn">
               {batchSummaryMessage(files.length - batch.failures.length, batch.failures.length)}
+              <ul className="failure-list">
+                {batch.failures.map((f, i) => (
+                  <li key={`${f.fileName}-${i}`}>
+                    <span className="failure-name">{f.fileName}</span>
+                    <span className="failure-reason">{f.message}</span>
+                  </li>
+                ))}
+              </ul>
             </ErrorMessage>
           )}
 

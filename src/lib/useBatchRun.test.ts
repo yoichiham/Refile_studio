@@ -58,6 +58,34 @@ describe('useBatchRun', () => {
     expect(result.current.busy).toBe(false);
   });
 
+  it('downloadResults が失敗しても呼び出し側に例外を投げずエラーを公開する', async () => {
+    // ZIP 生成の失敗（JSZip の動的 import 失敗・大量ファイルでのメモリ不足など）を
+    // 握りつぶすと、ファイルもエラーも出ない「完全な無反応」になる。
+    vi.spyOn(downloadModule, 'downloadResults').mockRejectedValue(new Error('ZIP生成に失敗'));
+    const { result } = renderHook(() => useBatchRun());
+    const files: Named[] = [{ name: 'a' }];
+    const convert = async (f: Named) => ({ name: f.name, blob: new Blob([f.name]) });
+
+    await act(async () => {
+      await expect(result.current.run(files, convert, { zipName: 'out.zip' })).resolves.toBeUndefined();
+    });
+
+    expect(result.current.busy).toBe(false);
+    expect(result.current.error).toBe('ZIP生成に失敗');
+  });
+
+  it('変換がすべて成功すれば error は null のまま', async () => {
+    vi.spyOn(downloadModule, 'downloadResults').mockResolvedValue();
+    const { result } = renderHook(() => useBatchRun());
+    const convert = async (f: Named) => ({ name: f.name, blob: new Blob([f.name]) });
+
+    await act(async () => {
+      await result.current.run([{ name: 'a' }], convert, { zipName: 'out.zip' });
+    });
+
+    expect(result.current.error).toBeNull();
+  });
+
   it('部分失敗時は failures に反映される', async () => {
     vi.spyOn(downloadModule, 'downloadResults').mockResolvedValue();
     const { result } = renderHook(() => useBatchRun());
