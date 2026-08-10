@@ -9,6 +9,7 @@ import { formatBytes } from '../../lib/format';
 import { describePageSelection, parsePageRange } from '../../lib/pageRange';
 import { PDF_LOAD_ERROR } from '../../lib/pdfErrors';
 import { validatePdfFile } from '../../lib/pdfValidation';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 import { useToolHeader } from '../../app/header';
 import { useToolState } from '../../app/session';
 import { Icon } from '../../app/icons';
@@ -33,6 +34,7 @@ export function PdfPagesTool() {
   const [loadingThumbs, setLoadingThumbs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const request = useLatestRequest();
 
   const thumbById = useMemo(() => {
     const map = new Map<number, string>();
@@ -55,15 +57,21 @@ export function PdfPagesTool() {
     setRotations({});
     setSelectRangeInput('');
     setLoadingThumbs(true);
+    const token = request.begin();
     try {
       const thumbs = await renderThumbnails(await f.arrayBuffer());
+      // 描画中に別のPDFが選び直されていたら、このサムネイルは捨てる。
+      // 反映すると「表示中のページ」と runExport が読む file が別文書になり、
+      // 誤った文書にページ順・削除・回転が適用される。
+      if (!request.isCurrent(token)) return;
       setPages(thumbs);
       setOrder(thumbs.map((p) => p.pageNumber));
     } catch (e) {
+      if (!request.isCurrent(token)) return;
       setError(e instanceof Error ? e.message : PDF_LOAD_ERROR);
       setFile(null);
     } finally {
-      setLoadingThumbs(false);
+      if (request.isCurrent(token)) setLoadingThumbs(false);
     }
   };
 

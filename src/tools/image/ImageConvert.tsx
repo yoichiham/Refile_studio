@@ -12,6 +12,7 @@ import { formatBytes } from '../../lib/format';
 import { canvasToBlob, drawToCanvas, loadImageElement } from '../../lib/image';
 import { useObjectUrl } from '../../lib/useObjectUrl';
 import { useBatchRun } from '../../lib/useBatchRun';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 import { validateImageFile } from '../../lib/validation';
 import { useToolHeader } from '../../app/header';
 import { useToolState } from '../../app/session';
@@ -70,6 +71,7 @@ export function ImageConvert() {
   const [cropRect, setCropRect] = useToolState<CropRect | null>('image.cropRect', null);
   const [ytBusy, setYtBusy] = useState(false);
   const batch = useBatchRun();
+  const request = useLatestRequest();
 
   // 1枚のときだけ従来の詳細設定UI（クロップ・YouTubeプリセット・プレビュー）を使う
   const file = files.length === 1 ? files[0] : null;
@@ -112,8 +114,12 @@ export function ImageConvert() {
     setOutUrl(null);
 
     if (valid.length === 1) {
+      const token = request.begin();
       try {
         const image = await loadImageElement(valid[0]);
+        // 読み込み中に別の画像が選び直されていたら、この結果は捨てる。
+        // 反映すると古い画像の画素が新しいファイル名で出力されてしまう。
+        if (!request.isCurrent(token)) return;
         setImg(image);
         setOrigUrl(valid[0]);
         setCropRect(null);
@@ -123,9 +129,11 @@ export function ImageConvert() {
         setFormat(formatFromMime(valid[0].type));
         setError(rejected.length > 0 ? rejectionMessage(rejected) : '');
       } catch {
+        if (!request.isCurrent(token)) return;
         setError('画像を読み込めませんでした');
       }
     } else {
+      request.invalidate();
       setImg(null);
       setOrigUrl(null);
       setError(rejected.length > 0 ? rejectionMessage(rejected) : '');
@@ -229,6 +237,8 @@ export function ImageConvert() {
   };
 
   const clearFiles = () => {
+    // 読み込み中の画像が後から反映されないようにする
+    request.invalidate();
     setFiles([]);
     setImg(null);
     setCropRect(null);
