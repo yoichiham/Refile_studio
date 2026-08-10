@@ -12,6 +12,7 @@ import { useObjectUrl } from '../../lib/useObjectUrl';
 import { useBatchRun } from '../../lib/useBatchRun';
 import { useToolHeader } from '../../app/header';
 import { useToolState } from '../../app/session';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 import { Icon } from '../../app/icons';
 import { MAX_HEIC_BATCH, type HeicOutputFormat, validateHeicFile } from './logic';
 import { convertHeic } from './convert';
@@ -39,13 +40,17 @@ export function HeicConvert() {
   const [outBytes, setOutBytes] = useState(0);
   const [outUrl, setOutUrl] = useObjectUrl();
   const batch = useBatchRun();
+  const request = useLatestRequest();
 
   // 1枚のときだけ従来の単一ファイルUI（プレビュー付き）を使う
   const file = files.length === 1 ? files[0] : null;
 
   // 単一ファイルの変換結果を破棄する。フォーマット/品質を変えたら再変換が必要なため、
   // 古いプレビューや拡張子と中身が食い違うダウンロード対象を残さない。
+  // invalidate() は「進行中の変換」に対する同じ後始末。これがないと、変換中に
+  // 形式を切り替えたとき古い JPEG の結果が .png として保存されてしまう。
   const resetOutput = () => {
+    request.invalidate();
     setOutBlob(null);
     setOutBytes(0);
     setOutUrl(null);
@@ -85,16 +90,23 @@ export function HeicConvert() {
 
   const handleConvertSingle = async () => {
     if (!file) return;
+    const token = request.begin();
     setBusy(true);
     setError('');
     try {
       const { blob } = await convertHeic(file, format, quality / 100);
+      // await の間に形式・品質・ファイルが変わっていたら、この結果は捨てる。
+      // 反映すると download() が「現在の」形式で命名するため中身と食い違う。
+      if (!request.isCurrent(token)) return;
       setOutBlob(blob);
       setOutBytes(blob.size);
       setOutUrl(blob);
     } catch (e) {
+      if (!request.isCurrent(token)) return;
       setError(e instanceof Error ? e.message : '変換に失敗しました');
     } finally {
+      // 変換ボタンは disabled={busy} のため多重起動しない。よって
+      // 破棄された変換であっても、ここで busy を解除して差し支えない。
       setBusy(false);
     }
   };
