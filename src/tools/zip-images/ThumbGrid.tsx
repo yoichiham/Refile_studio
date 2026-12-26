@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react';
-import type { MoveSide, ZipImage } from './logic';
+import { type DragEvent, memo, useMemo, useState } from 'react';
+import { type MoveSide, type ZipImage, dropSide } from './logic';
 
 export interface ThumbGridProps {
   images: readonly ZipImage[];
@@ -18,6 +18,9 @@ interface ThumbCardProps {
   thumb: string | null | undefined;
   previous: string | undefined;
   next: string | undefined;
+  isMoved: boolean;
+  /** ドラッグ中の画像が入る側。挿入位置の線を出す */
+  dropMark: MoveSide | undefined;
   onMove: ThumbGridProps['onMove'];
 }
 
@@ -29,13 +32,19 @@ const ThumbCard = memo(function ThumbCard({
   thumb,
   previous,
   next,
+  isMoved,
+  dropMark,
   onMove,
 }: ThumbCardProps) {
   return (
-    <li className="thumb">
+    <li
+      className={`thumb${isMoved ? ' is-moved' : ''}${dropMark ? ` is-drop-${dropMark}` : ''}`}
+      data-path={path}
+      draggable
+    >
       <div className="thumb-img-wrap">
         {thumb ? (
-          <img src={thumb} alt={originalName} />
+          <img src={thumb} alt={originalName} draggable={false} />
         ) : (
           <span className="thumb-placeholder">{thumb === null ? '表示できません' : ''}</span>
         )}
@@ -66,12 +75,65 @@ const ThumbCard = memo(function ThumbCard({
   );
 });
 
-/** 並び順どおりのサムネイル一覧。 */
-export function ThumbGrid({ images, order, names, thumbs, onMove }: ThumbGridProps) {
+/** ドラッグイベントが起きたカードを返す。カードの隙間なら null。 */
+function cardAt(e: DragEvent): HTMLElement | null {
+  const node = e.target as Node;
+  const element = node instanceof Element ? node : node.parentElement;
+  return element?.closest<HTMLElement>('[data-path]') ?? null;
+}
+
+/** 並び順どおりのサムネイル一覧。カードをドラッグして並び替えられる。 */
+export function ThumbGrid({ images, order, names, thumbs, highlighted, onMove }: ThumbGridProps) {
+  // カードのドラッグ中だけ値が入る。外から来たファイルのドラッグでは null のまま
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ path: string; side: MoveSide } | null>(null);
   const originalNames = useMemo(() => new Map(images.map((i) => [i.path, i.name])), [images]);
 
+  const endDrag = () => {
+    setDragging(null);
+    setDropAt(null);
+  };
+
+  const handleDragStart = (e: DragEvent) => {
+    const path = cardAt(e)?.dataset.path;
+    if (path === undefined) return;
+    // Firefox はデータがないとドラッグを始めない。独自の型にして、他の入力欄やアプリに文字が落ちるのを防ぐ
+    e.dataTransfer.setData('application/x-refile-zip-image', path);
+    e.dataTransfer.effectAllowed = 'move';
+    setDragging(path);
+  };
+
+  const handleDragOver = (e: DragEvent) => {
+    if (dragging === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const card = cardAt(e);
+    if (!card) return; // カードの隙間では直前の挿入位置を保つ
+    const path = card.dataset.path!;
+    const side = dropSide(e.clientX, card.getBoundingClientRect());
+    setDropAt((prev) => (prev?.path === path && prev.side === side ? prev : { path, side }));
+  };
+
+  const handleDragLeave = (e: DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null);
+  };
+
+  const handleDrop = (e: DragEvent) => {
+    if (dragging === null) return;
+    e.preventDefault();
+    if (dropAt && dropAt.path !== dragging) onMove(dragging, dropAt.path, dropAt.side);
+    endDrag();
+  };
+
   return (
-    <ol className="thumb-grid">
+    <ol
+      className="thumb-grid"
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      onDragEnd={endDrag}
+    >
       {order.map((path, index) => (
         <ThumbCard
           key={path}
@@ -81,6 +143,8 @@ export function ThumbGrid({ images, order, names, thumbs, onMove }: ThumbGridPro
           thumb={thumbs.get(path)}
           previous={order[index - 1]}
           next={order[index + 1]}
+          isMoved={highlighted.has(path)}
+          dropMark={dropAt?.path === path && path !== dragging ? dropAt.side : undefined}
           onMove={onMove}
         />
       ))}

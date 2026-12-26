@@ -4,6 +4,7 @@ import {
   type ZipContents,
   type ZipImage,
   classifyEntries,
+  dropSide,
   moveItems,
   outputZipName,
   parseMove,
@@ -184,4 +185,10 @@ describe('planNames', () => {
 it('outputZipName', () => {
   expect(outputZipName('漫画 第1巻.zip')).toBe('漫画 第1巻_並び替え.zip');
   expect(outputZipName('A.ZIP')).toBe('A_並び替え.zip');
+});
+
+it('dropSide は左半分なら前、右半分なら後ろ', () => {
+  const rect = { left: 100, width: 50 };
+  expect(dropSide(124, rect)).toBe('before');
+  expect(dropSide(125, rect)).toBe('after');
 });

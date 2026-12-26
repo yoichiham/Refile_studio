@@ -160,6 +160,11 @@ export function moveItems(
   return isSameOrder(order, next) ? order : next;
 }
 
+/** カードの左半分に落としたら前、右半分なら後ろに入れる。 */
+export function dropSide(clientX: number, rect: { left: number; width: number }): MoveSide {
+  return clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+}
+
 export function isSameOrder(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((path, i) => path === b[i]);
 }

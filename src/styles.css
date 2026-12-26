@@ -1332,6 +1332,37 @@ input[type='range'] {
   cursor: not-allowed;
 }
 
+/* ZIP 画像並び替え：カード自体をつかんで動かす */
+.thumb[draggable='true'] {
+  position: relative;
+  cursor: grab;
+}
+
+.thumb.is-moved {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* 挿入位置の線。カードの隙間（gap 12px）の中央に出す */
+.thumb.is-drop-before::before,
+.thumb.is-drop-after::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.thumb.is-drop-before::before {
+  left: -9px;
+}
+
+.thumb.is-drop-after::before {
+  right: -9px;
+}
+
 .thumb-name {
   font-size: 12px;
   font-weight: 600;

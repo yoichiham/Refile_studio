@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorMessage } from '../../lib/components/ErrorMessage';
 import { Dropzone } from '../../lib/components/Dropzone';
 import { Loading } from '../../lib/components/Loading';
@@ -20,6 +20,7 @@ import {
   validateZipFile,
 } from './logic';
 import { ThumbGrid } from './ThumbGrid';
+import { useZipThumbnails } from './useZipThumbnails';
 import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
 
 const BUILD_ERROR = 'ZIP の作成に失敗しました';
@@ -51,7 +52,18 @@ export function ZipImagesTool() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(NONE);
+  // 番号で動かすたびに増やし、動いた画像までスクロールさせる
+  const [scrollRequest, setScrollRequest] = useState(0);
+  const gridRef = useRef<HTMLDivElement>(null);
   const request = useLatestRequest();
+  const thumbs = useZipThumbnails(session);
+
+  useEffect(() => {
+    if (scrollRequest === 0) return;
+    const moved = gridRef.current?.querySelector('.is-moved');
+    // jsdom には scrollIntoView がない
+    moved?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [scrollRequest]);
 
   const order = history[history.length - 1];
   const plan = useMemo(
@@ -106,6 +118,7 @@ export function ZipImagesTool() {
     }
     setHistory((prev) => [...prev, next]);
     setHighlighted(new Set(move.moved));
+    setScrollRequest((n) => n + 1);
     const sideLabel = side === 'after' ? '後ろ' : '前';
     setStatus(`${source.trim()} を ${target.trim()} の${sideLabel}へ移動しました`);
   };
@@ -246,14 +259,16 @@ export function ZipImagesTool() {
 
       {session && plan && (
         <>
-          <ThumbGrid
-            images={session.zip.images}
-            order={order}
-            names={plan.names}
-            thumbs={session.thumbs}
-            highlighted={highlighted}
-            onMove={handleCardMove}
-          />
+          <div ref={gridRef}>
+            <ThumbGrid
+              images={session.zip.images}
+              order={order}
+              names={plan.names}
+              thumbs={thumbs}
+              highlighted={highlighted}
+              onMove={handleCardMove}
+            />
+          </div>
 
           {building && <Loading label="ZIP を作成中…" />}
 
