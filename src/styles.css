@@ -1381,13 +1381,40 @@ input[type='range'] {
   font-size: 11px;
 }
 
+/* 100 枚を超えると縦に長くなるため、移動の操作は上に、ダウンロードは下に固定する */
+.zip-controls {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 5;
+  padding: 10px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.zip-controls .field-note {
+  margin: 8px 0 0;
+}
+
+.zip-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.zip-footer .field-note,
+.zip-footer .loading {
+  margin: 0;
+}
+
 /* 「100 を 119 の後ろへ」を1行の文として読めるように並べる */
 .move-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
   font-size: 13px;
 }
 

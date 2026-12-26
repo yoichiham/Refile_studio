@@ -293,6 +293,15 @@ describe('ドラッグと強調表示', () => {
     expect(document.querySelector('.is-drop-after')).toBeNull();
   });
 
+  it('カードに入った直後に放しても動く', async () => {
+    await openTool();
+    fireEvent.dragStart(card(1), { dataTransfer: dataTransfer() });
+    // 取り消さない（true が返る）と、ブラウザは直後の drop を発生させない
+    expect(fireEvent.dragEnter(card(3), { dataTransfer: dataTransfer() })).toBe(false);
+    fireEvent.drop(card(3), { dataTransfer: dataTransfer() });
+    expect(cards()).toEqual(MOVED_2_AFTER_4);
+  });
+
   it('外から来たファイルのドラッグには反応しない', async () => {
     await openTool();
     fireEvent.dragOver(card(3), { dataTransfer: dataTransfer() });

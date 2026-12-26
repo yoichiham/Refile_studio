@@ -181,84 +181,77 @@ export function ZipImagesTool() {
 
       {loading && <Loading label="ZIP を読み込み中…" />}
 
-      {session && plan && (
+      {session && plan ? (
         <>
           <p className="field-note">{contentsSummary(session.zip)}</p>
-
-          <form className="move-form" onSubmit={handleSubmit}>
-            <input
-              type="text"
-              aria-label="動かす画像の番号"
-              placeholder="例: 100"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              disabled={!hasNumbers}
-            />
-            を
-            <input
-              type="text"
-              aria-label="移動先の番号"
-              placeholder="例: 119"
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              disabled={!hasNumbers}
-            />
-            の
-            <select
-              aria-label="前か後ろか"
-              value={side}
-              onChange={(e) => setSide(e.target.value as MoveSide)}
-              disabled={!hasNumbers}
-            >
-              <option value="after">後ろ</option>
-              <option value="before">前</option>
-            </select>
-            へ
-            <button type="submit" className="btn" disabled={!source.trim() || !target.trim()}>
-              移動
-            </button>
-            <span className="move-form-history">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={undo}
-                disabled={history.length <= 1}
-              >
-                1つ戻す
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={reset}
-                disabled={unchanged}
-              >
-                最初の並びに戻す
-              </button>
-            </span>
-          </form>
 
           <p className="field-note">
             {hasNumbers
               ? '番号は元のファイル名の番号です。100-102 のように複数枚をまとめて動かせます。'
               : 'ファイル名に番号がないため、ドラッグか ←→ で動かしてください'}
           </p>
-          {status && (
-            <p className="field-note" role="status">
-              {status}
-            </p>
-          )}
-          {plan.renumbered && (
-            <p className="field-note">
-              同じ名前の画像があるため、全体を 001 からの連番に振り直します
-            </p>
-          )}
-        </>
-      )}
+          {/* 100 枚を超えると縦に長くなるため、操作と結果の表示は常に見える位置に固定する */}
+          <div className="zip-controls">
+            <form className="move-form" onSubmit={handleSubmit}>
+              <input
+                type="text"
+                aria-label="動かす画像の番号"
+                placeholder="例: 100"
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                disabled={!hasNumbers}
+              />
+              を
+              <input
+                type="text"
+                aria-label="移動先の番号"
+                placeholder="例: 119"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                disabled={!hasNumbers}
+              />
+              の
+              <select
+                aria-label="前か後ろか"
+                value={side}
+                onChange={(e) => setSide(e.target.value as MoveSide)}
+                disabled={!hasNumbers}
+              >
+                <option value="after">後ろ</option>
+                <option value="before">前</option>
+              </select>
+              へ
+              <button type="submit" className="btn" disabled={!source.trim() || !target.trim()}>
+                移動
+              </button>
+              <span className="move-form-history">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={undo}
+                  disabled={history.length <= 1}
+                >
+                  1つ戻す
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={reset}
+                  disabled={unchanged}
+                >
+                  最初の並びに戻す
+                </button>
+              </span>
+            </form>
 
-      <ErrorMessage>{error || undefined}</ErrorMessage>
+            {status && (
+              <p className="field-note" role="status">
+                {status}
+              </p>
+            )}
+            <ErrorMessage>{error || undefined}</ErrorMessage>
+          </div>
 
-      {session && plan && (
-        <>
           <div ref={gridRef}>
             <ThumbGrid
               images={session.zip.images}
@@ -270,9 +263,7 @@ export function ZipImagesTool() {
             />
           </div>
 
-          {building && <Loading label="ZIP を作成中…" />}
-
-          <div className="btn-row">
+          <div className="btn-row zip-footer">
             <button
               type="button"
               className="btn"
@@ -281,8 +272,16 @@ export function ZipImagesTool() {
             >
               ZIP をダウンロード
             </button>
+            {building && <Loading label="ZIP を作成中…" />}
+            {plan.renumbered && (
+              <span className="field-note">
+                同じ名前の画像があるため、全体を 001 からの連番に振り直します
+              </span>
+            )}
           </div>
         </>
+      ) : (
+        <ErrorMessage>{error || undefined}</ErrorMessage>
       )}
     </div>
   );

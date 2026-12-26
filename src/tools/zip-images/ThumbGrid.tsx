@@ -103,6 +103,7 @@ export function ThumbGrid({ images, order, names, thumbs, highlighted, onMove }:
     setDragging(path);
   };
 
+  // dragenter と dragover の両方で使う。dragenter を受け付けないと、素早く放したときに drop が起きない
   const handleDragOver = (e: DragEvent) => {
     if (dragging === null) return;
     e.preventDefault();
@@ -129,6 +130,7 @@ export function ThumbGrid({ images, order, names, thumbs, highlighted, onMove }:
     <ol
       className="thumb-grid"
       onDragStart={handleDragStart}
+      onDragEnter={handleDragOver}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
