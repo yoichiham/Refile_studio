@@ -7,13 +7,14 @@ export type PageRangeResult = { pages: number[] } | { error: string };
  * "1-5,10,20-25" 形式のページ指定を解析する。空文字は全ページ。
  * 結果は昇順・重複排除。全角カンマ/ハイフン/波ダッシュも許容する
  * （日本語IMEでの入力時に全角のまま入力されることが多いため）。
+ * min は指定できる最小の番号（既定は 1。連番画像の 000 番を扱う場合に 0 を渡す）。
  */
-export function parsePageRange(input: string, totalPages: number): PageRangeResult {
-  if (totalPages <= 0) return { error: PAGE_RANGE_BOUNDS_ERROR };
+export function parsePageRange(input: string, totalPages: number, min = 1): PageRangeResult {
+  if (totalPages < min) return { error: PAGE_RANGE_BOUNDS_ERROR };
 
   const trimmed = input.trim();
   if (trimmed === '') {
-    return { pages: Array.from({ length: totalPages }, (_, i) => i + 1) };
+    return { pages: Array.from({ length: totalPages - min + 1 }, (_, i) => i + min) };
   }
 
   const normalized = trimmed
@@ -38,11 +39,11 @@ export function parsePageRange(input: string, totalPages: number): PageRangeResu
       // 展開する前に境界を判定する。後回しにすると "1-99999999" のような
       // 入力で巨大な Set を構築してタブが落ちる（この関数は描画中に
       // 毎キーストローク呼ばれるため、桁を1つ打ち間違えるだけで到達する）。
-      if (start < 1 || end > totalPages) return { error: PAGE_RANGE_BOUNDS_ERROR };
+      if (start < min || end > totalPages) return { error: PAGE_RANGE_BOUNDS_ERROR };
       for (let n = start; n <= end; n++) set.add(n);
     } else if (singleMatch) {
       const n = Number(singleMatch[1]);
-      if (n < 1 || n > totalPages) return { error: PAGE_RANGE_BOUNDS_ERROR };
+      if (n < min || n > totalPages) return { error: PAGE_RANGE_BOUNDS_ERROR };
       set.add(n);
     } else {
       return { error: PAGE_RANGE_FORMAT_ERROR };

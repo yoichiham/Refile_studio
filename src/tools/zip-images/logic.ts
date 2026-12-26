@@ -1,9 +1,12 @@
 import { validateBatchCount } from '../../lib/batch';
+import { parsePageRange } from '../../lib/pageRange';
 
 export const ZIP_TYPE_ERROR = 'ZIP ファイルを選択してください';
 export const ZIP_SIZE_ERROR = 'ファイルサイズは500MB以下にしてください';
 export const NO_IMAGES_IN_ZIP_ERROR = 'ZIPの中に画像が見つかりませんでした';
 export const MULTIPLE_DIRS_ERROR = '画像が複数のフォルダに分かれているZIPには対応していません';
+export const NUMBER_FORMAT_ERROR = '番号の形式が正しくありません（例: 100 または 100-102）';
+export const TARGET_IN_MOVED_ERROR = '移動先には、動かす画像以外の番号を指定してください';
 
 /** ZIP の最大サイズ = 500MB（ちょうどは許可、超過はエラー）。 */
 export const MAX_ZIP_BYTES = 500 * 1024 * 1024;
@@ -93,4 +96,104 @@ export function classifyEntries(paths: readonly string[]): ZipContents | { error
 
   images.sort((a, b) => naturalOrder.compare(a.name, b.name));
   return { dir: [...dirs][0], images, others };
+}
+
+/** 番号の指定を path の配列に解決する。1つでも特定できなければ何も動かさない。 */
+function resolveNumbers(
+  input: string,
+  images: readonly ZipImage[],
+): { paths: string[] } | { error: string } {
+  const halfWidth = input.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  // 空欄は parsePageRange では「全ページ」の意味になるため、先に弾く
+  if (halfWidth.trim() === '') return { error: NUMBER_FORMAT_ERROR };
+  const range = parsePageRange(halfWidth, MAX_IMAGE_NUMBER, 0);
+  if ('error' in range) return { error: NUMBER_FORMAT_ERROR };
+
+  const byNumber = new Map<number, string[]>();
+  for (const { number, path } of images) {
+    if (number !== null) byNumber.set(number, [...(byNumber.get(number) ?? []), path]);
+  }
+  const missing = range.pages.find((n) => !byNumber.has(n));
+  if (missing !== undefined) return { error: `${missing}番の画像はありません` };
+  const duplicated = range.pages.find((n) => byNumber.get(n)!.length > 1);
+  if (duplicated !== undefined) {
+    return { error: `${duplicated}番の画像が複数あります。ドラッグで動かしてください` };
+  }
+  return { paths: range.pages.flatMap((n) => byNumber.get(n)!) };
+}
+
+/**
+ * 「100-102 を 119 へ」の入力を解釈する。番号は常に元のファイル名の番号を指す
+ * （現在位置で数えると、続けて動かしたときに番号がずれて別の画像が動くため）。
+ */
+export function parseMove(
+  source: string,
+  target: string,
+  images: readonly ZipImage[],
+): { moved: string[]; target: string } | { error: string } {
+  const from = resolveNumbers(source, images);
+  if ('error' in from) return from;
+  const to = resolveNumbers(target, images);
+  if ('error' in to) return to;
+  if (to.paths.length !== 1) return { error: NUMBER_FORMAT_ERROR };
+  if (from.paths.includes(to.paths[0])) return { error: TARGET_IN_MOVED_ERROR };
+  return { moved: from.paths, target: to.paths[0] };
+}
+
+export type MoveSide = 'before' | 'after';
+
+/**
+ * moved を、今の並び順を保ったまま target の前後へ移す。
+ * 並びが変わらなければ order をそのまま返す（呼び出し側は === で判定できる）。
+ */
+export function moveItems(
+  order: readonly string[],
+  moved: readonly string[],
+  target: string,
+  side: MoveSide,
+): readonly string[] {
+  const movedSet = new Set(moved);
+  if (movedSet.has(target)) return order;
+  const next = order.filter((path) => !movedSet.has(path));
+  const at = next.indexOf(target) + (side === 'after' ? 1 : 0);
+  next.splice(at, 0, ...order.filter((path) => movedSet.has(path)));
+  return isSameOrder(order, next) ? order : next;
+}
+
+export function isSameOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((path, i) => path === b[i]);
+}
+
+/**
+ * 並び替え後のファイル名を決める。元の名前の並びを「席」とみなし、i 番目の画像に
+ * i 番目の席の名前と、その画像自身の拡張子を付ける（桁数・接頭辞・欠番が保たれる）。
+ * 001.jpg と 001.png のように席の名前が重なると、並び替え後に衝突しうるため、
+ * そのときだけ全体を 001 からの連番にする。
+ */
+export function planNames(
+  images: readonly ZipImage[],
+  order: readonly string[],
+): { names: Map<string, string>; renumbered: boolean } {
+  const unchanged = isSameOrder(
+    images.map((image) => image.path),
+    order,
+  );
+  if (unchanged) {
+    return { names: new Map(images.map(({ path, name }) => [path, name])), renumbered: false };
+  }
+
+  // Windows は大文字小文字を区別しないため、a.jpg と A.png も重なりとみなす
+  const renumbered = new Set(images.map((i) => i.stem.toLowerCase())).size < images.length;
+  const width = Math.max(3, String(images.length).length);
+  const seats = images.map((image, i) =>
+    renumbered ? String(i + 1).padStart(width, '0') : image.stem,
+  );
+  const extByPath = new Map(images.map(({ path, ext }) => [path, ext]));
+  const names = new Map(order.map((path, i) => [path, `${seats[i]}${extByPath.get(path)}`]));
+  return { names, renumbered };
+}
+
+/** 書き出す ZIP の名前。元のファイルと並べて置いても区別できるようにする。 */
+export function outputZipName(originalName: string): string {
+  return `${originalName.replace(/\.zip$/i, '')}_並び替え.zip`;
 }

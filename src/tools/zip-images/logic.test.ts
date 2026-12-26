@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { type ZipContents, classifyEntries, validateZipFile } from './logic';
+import {
+  type MoveSide,
+  type ZipContents,
+  type ZipImage,
+  classifyEntries,
+  moveItems,
+  outputZipName,
+  parseMove,
+  planNames,
+  validateZipFile,
+} from './logic';
 
 const ok = (r: ZipContents | { error: string }) => {
   if ('error' in r) throw new Error(r.error);
@@ -68,4 +78,110 @@ describe('classifyEntries', () => {
     expect(classifyEntries(many)).toEqual({ error: '一度に処理できるのは1000件までです' });
     expect('error' in classifyEntries(many.slice(0, 1000))).toBe(false);
   });
+});
+
+const pad = (n: number) => String(n).padStart(3, '0');
+const seq = (from: number, to: number) =>
+  ok(classifyEntries(Array.from({ length: to - from + 1 }, (_, i) => `${pad(from + i)}.jpg`)))
+    .images;
+const paths = (images: readonly ZipImage[]) => images.map((i) => i.path);
+
+describe('parseMove', () => {
+  const images = seq(0, 120);
+  it('単独・範囲・カンマ・全角を受け付ける', () => {
+    expect(parseMove('100', '119', images)).toEqual({ moved: ['100.jpg'], target: '119.jpg' });
+    expect(parseMove('１００－１０２', '１１９', images)).toEqual({
+      moved: ['100.jpg', '101.jpg', '102.jpg'],
+      target: '119.jpg',
+    });
+    expect(parseMove('0,5', '3', images)).toEqual({
+      moved: ['000.jpg', '005.jpg'],
+      target: '003.jpg',
+    });
+  });
+  it.each([
+    ['', '1'],
+    ['1', ''],
+    ['abc', '1'],
+    ['1', '2-3'],
+    ['5-1', '9'],
+    ['100000', '1'],
+  ])('形式が不正（%s → %s）', (s, t) => {
+    expect(parseMove(s, t, images)).toEqual({
+      error: '番号の形式が正しくありません（例: 100 または 100-102）',
+    });
+  });
+  it('存在しない番号を具体的に示す', () => {
+    const gap = images.filter((i) => i.number !== 101);
+    expect(parseMove('100-102', '119', gap)).toEqual({ error: '101番の画像はありません' });
+    expect(parseMove('100', '500', images)).toEqual({ error: '500番の画像はありません' });
+  });
+  it('同じ番号が複数あれば動かさない', () => {
+    const dup = ok(classifyEntries(['a_100.jpg', 'b_100.jpg', 'a_119.jpg'])).images;
+    expect(parseMove('100', '119', dup)).toEqual({
+      error: '100番の画像が複数あります。ドラッグで動かしてください',
+    });
+  });
+  it('移動先が動かす画像に含まれるとエラー', () => {
+    expect(parseMove('100-119', '110', images)).toEqual({
+      error: '移動先には、動かす画像以外の番号を指定してください',
+    });
+  });
+});
+
+describe('moveItems', () => {
+  const order = ['a', 'b', 'c', 'd', 'e'];
+  it('前後どちらの方向にも動かせる', () => {
+    expect(moveItems(order, ['b'], 'd', 'after')).toEqual(['a', 'c', 'd', 'b', 'e']);
+    expect(moveItems(order, ['d'], 'b', 'before')).toEqual(['a', 'd', 'b', 'c', 'e']);
+  });
+  it('複数枚は今の並び順のまま動く', () => {
+    expect(moveItems(['c', 'a', 'b', 'd'], ['a', 'c'], 'd', 'after')).toEqual(['b', 'd', 'c', 'a']);
+  });
+  it('並びが変わらなければ同じ配列を返す', () => {
+    expect(moveItems(order, ['b'], 'a', 'after')).toBe(order);
+  });
+});
+
+describe('planNames', () => {
+  const rename = (images: ZipImage[], moved: string[], target: string, side: MoveSide = 'after') =>
+    planNames(images, moveItems(paths(images), moved, target, side));
+
+  it('100 を 119 の後ろへ動かすと、間だけが 1 つずつ詰まる', () => {
+    const { names, renumbered } = rename(seq(98, 121), ['100.jpg'], '119.jpg');
+    expect(renumbered).toBe(false);
+    expect(['099', '100', '101', '119', '120'].map((n) => names.get(`${n}.jpg`))).toEqual([
+      '099.jpg',
+      '119.jpg',
+      '100.jpg',
+      '118.jpg',
+      '120.jpg',
+    ]);
+  });
+  it('欠番と接頭辞を保ち、拡張子は画像に付いて動く', () => {
+    const { images } = ok(classifyEntries(['x/p_01.jpg', 'x/p_02.PNG', 'x/p_05.jpg']));
+    const { names } = rename(images, ['x/p_01.jpg'], 'x/p_05.jpg');
+    expect(Object.fromEntries(names)).toEqual({
+      'x/p_02.PNG': 'p_01.PNG',
+      'x/p_05.jpg': 'p_02.jpg',
+      'x/p_01.jpg': 'p_05.jpg',
+    });
+  });
+  it('席の名前が重なるときは全体を連番に振り直す（大文字小文字は区別しない）', () => {
+    const { images } = ok(classifyEntries(['a1.jpg', 'A1.png', 'b2.png']));
+    const { names, renumbered } = rename(images, [images[0].path], 'b2.png');
+    expect(renumbered).toBe(true);
+    expect([...names.values()].sort()).toEqual(['001.png', '002.png', '003.jpg']);
+  });
+  it('最初の並びのままなら、重なりがあっても名前を変えない', () => {
+    const { images } = ok(classifyEntries(['001.jpg', '001.png']));
+    const { names, renumbered } = planNames(images, paths(images));
+    expect(renumbered).toBe(false);
+    expect(names.get('001.png')).toBe('001.png');
+  });
+});
+
+it('outputZipName', () => {
+  expect(outputZipName('漫画 第1巻.zip')).toBe('漫画 第1巻_並び替え.zip');
+  expect(outputZipName('A.ZIP')).toBe('A_並び替え.zip');
 });
