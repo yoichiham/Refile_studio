@@ -32,7 +32,9 @@ export function useZipThumbnails(session: ZipSession | null): ReadonlyMap<string
         if (thumbs.has(path)) continue;
         let thumb: string | null;
         try {
-          thumb = await createThumbnail(await zip.readImage(path));
+          const image = await zip.readImage(path);
+          if (stopped) return; // 取り出し中にツールを離れたら、重い縮小処理に進まない
+          thumb = await createThumbnail(image);
         } catch {
           thumb = null; // 壊れた画像。並び替えと書き出しの対象には残す
         }

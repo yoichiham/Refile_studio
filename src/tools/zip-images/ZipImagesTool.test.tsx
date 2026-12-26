@@ -232,9 +232,12 @@ describe('ZipImagesTool', () => {
 
 describe('サムネイル', () => {
   it('壊れた画像があっても残りのサムネイルを作る', async () => {
-    vi.mocked(createThumbnail)
-      .mockResolvedValueOnce('data:image/jpeg;base64,AA==')
-      .mockRejectedValueOnce(new Error('画像を読み込めませんでした'));
+    // 呼び出し順ではなく中身（0 バイト）で失敗させる
+    vi.mocked(createThumbnail).mockImplementation((image) =>
+      image.size === 0
+        ? Promise.reject(new Error('画像を読み込めませんでした'))
+        : Promise.resolve('data:image/jpeg;base64,AA=='),
+    );
     await openTool({ '001.jpg': [1], '002.jpg': [], '003.jpg': [3] });
     await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2));
     const second = screen.getAllByRole('listitem')[1];
