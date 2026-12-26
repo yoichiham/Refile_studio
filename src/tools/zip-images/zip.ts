@@ -11,6 +11,14 @@ export interface LoadedZip extends ZipContents {
   build(order: readonly string[], names: ReadonlyMap<string, string>): Promise<Blob>;
 }
 
+/** 作業中の ZIP。ツールを切り替えても残るよう、セッションストアに置く。 */
+export interface ZipSession {
+  fileName: string;
+  zip: LoadedZip;
+  /** 作成済みサムネイル（path → data URL、null は表示できない画像） */
+  thumbs: Map<string, string | null>;
+}
+
 /**
  * ZIP 内のファイル名を復号する。Windows 製の ZIP は UTF-8 の印がないまま
  * Shift_JIS で書かれていることがあり、JSZip の既定（UTF-8 固定）では文字化けする。
@@ -24,8 +32,8 @@ export function decodeZipName(bytes: Uint8Array): string {
 }
 
 async function loadZip(file: Blob): Promise<JSZip> {
-  const { default: JSZip } = await import('jszip');
   try {
+    const { default: JSZip } = await import('jszip');
     return await JSZip.loadAsync(file, {
       decodeFileName: (bytes) => decodeZipName(bytes as Uint8Array),
     });

@@ -1,0 +1,274 @@
+import { type FormEvent, useCallback, useMemo, useState } from 'react';
+import { ErrorMessage } from '../../lib/components/ErrorMessage';
+import { Dropzone } from '../../lib/components/Dropzone';
+import { Loading } from '../../lib/components/Loading';
+import { downloadBlob } from '../../lib/download';
+import { partitionFiles, rejectionMessage } from '../../lib/fileIntake';
+import { useLatestRequest } from '../../lib/useLatestRequest';
+import { useToolHeader } from '../../app/header';
+import { useToolState } from '../../app/session';
+import { Icon } from '../../app/icons';
+import {
+  type MoveSide,
+  type ZipContents,
+  isSameOrder,
+  moveItems,
+  normalizeSeparators,
+  outputZipName,
+  parseMove,
+  planNames,
+  validateZipFile,
+} from './logic';
+import { ThumbGrid } from './ThumbGrid';
+import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
+
+const BUILD_ERROR = 'ZIP の作成に失敗しました';
+const MAX_LISTED_OTHERS = 3;
+const NONE: ReadonlySet<string> = new Set();
+
+/** 「150 枚の画像 ・ 画像以外の 1 件はそのまま残します（readme.txt）」 */
+function contentsSummary({ images, others }: ZipContents): string {
+  const count = `${images.length} 枚の画像`;
+  if (others.length === 0) return count;
+  const listed = others.slice(0, MAX_LISTED_OTHERS).map(normalizeSeparators).join('、');
+  const rest = others.length - MAX_LISTED_OTHERS;
+  return `${count} ・ 画像以外の ${others.length} 件はそのまま残します（${listed}${rest > 0 ? ` ほか${rest}件` : ''}）`;
+}
+
+/** ZIP 内の連番画像を並び替え、名前を付け直して書き出すツール（SPEC §6.8）。 */
+export function ZipImagesTool() {
+  const [session, setSession] = useToolState<ZipSession | null>('zipImages.session', null);
+  // 先頭が最初の並び、末尾が今の並び
+  const [history, setHistory] = useToolState<readonly (readonly string[])[]>(
+    'zipImages.history',
+    [],
+  );
+  const [source, setSource] = useState('');
+  const [target, setTarget] = useState('');
+  const [side, setSide] = useState<MoveSide>('after');
+  const [loading, setLoading] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(NONE);
+  const request = useLatestRequest();
+
+  const order = history[history.length - 1];
+  const plan = useMemo(
+    () => (session && order ? planNames(session.zip.images, order) : null),
+    [session, order],
+  );
+
+  const handleFiles = async (files: File[]) => {
+    const { valid, rejected } = partitionFiles(files, validateZipFile);
+    setError(rejected.length > 0 ? rejectionMessage(rejected) : '');
+    const file = valid[0];
+    if (!file) return;
+    setLoading(true);
+    const token = request.begin();
+    try {
+      const zip = await openZip(file);
+      // 読み込み中に別の ZIP が選び直されていたら、この結果は捨てる
+      if (!request.isCurrent(token)) return;
+      setSession({ fileName: file.name, zip, thumbs: new Map() });
+      setHistory([zip.images.map((image) => image.path)]);
+      setSource('');
+      setTarget('');
+      setStatus('');
+      setHighlighted(NONE);
+    } catch (e) {
+      // 今の並びは残す（誤って壊れた ZIP を落としただけで作業を失わせない）
+      if (request.isCurrent(token)) setError(e instanceof Error ? e.message : ZIP_LOAD_ERROR);
+    } finally {
+      if (request.isCurrent(token)) setLoading(false);
+    }
+  };
+
+  const clearFeedback = useCallback(() => {
+    setError('');
+    setStatus('');
+    setHighlighted(NONE);
+  }, []);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+    clearFeedback();
+    const move = parseMove(source, target, session.zip.images);
+    if ('error' in move) {
+      setError(move.error);
+      return;
+    }
+    const next = moveItems(order, move.moved, move.target, side);
+    if (next === order) {
+      setStatus('すでにその位置にあります');
+      return;
+    }
+    setHistory((prev) => [...prev, next]);
+    setHighlighted(new Set(move.moved));
+    const sideLabel = side === 'after' ? '後ろ' : '前';
+    setStatus(`${source.trim()} を ${target.trim()} の${sideLabel}へ移動しました`);
+  };
+
+  const handleCardMove = useCallback(
+    (path: string, to: string, toSide: MoveSide) => {
+      clearFeedback();
+      setHistory((prev) => {
+        const current = prev[prev.length - 1];
+        const next = moveItems(current, [path], to, toSide);
+        return next === current ? prev : [...prev, next];
+      });
+      setHighlighted(new Set([path]));
+    },
+    [clearFeedback, setHistory],
+  );
+
+  const undo = () => {
+    clearFeedback();
+    setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
+  };
+
+  // 履歴を消さずに積む（誤って押しても「1つ戻す」で戻れるように）
+  const reset = () => {
+    clearFeedback();
+    setHistory((prev) => [...prev, prev[0]]);
+  };
+
+  const handleDownload = async () => {
+    if (!session || !plan) return;
+    setError('');
+    setBuilding(true);
+    try {
+      downloadBlob(await session.zip.build(order, plan.names), outputZipName(session.fileName));
+    } catch {
+      setError(BUILD_ERROR);
+    } finally {
+      setBuilding(false);
+    }
+  };
+
+  useToolHeader(
+    { icon: <Icon name="zip-images" />, title: 'ZIP 画像並び替え', meta: session?.fileName },
+    [session],
+  );
+
+  const unchanged = !order || isSameOrder(order, history[0]);
+  const hasNumbers = session?.zip.images.some((image) => image.number !== null) ?? false;
+
+  return (
+    <div className="tool-content">
+      <Dropzone
+        accept=".zip"
+        onFiles={handleFiles}
+        icon="zip-images"
+        label="ZIP をドラッグ&ドロップ、またはクリックして選択"
+        hint="連番の画像（JPEG / PNG / WebP / GIF / BMP）が入った ZIP。最大500MB・1000枚"
+        selectedLabel={session?.fileName}
+      />
+
+      {loading && <Loading label="ZIP を読み込み中…" />}
+
+      {session && plan && (
+        <>
+          <p className="field-note">{contentsSummary(session.zip)}</p>
+
+          <form className="move-form" onSubmit={handleSubmit}>
+            <input
+              type="text"
+              aria-label="動かす画像の番号"
+              placeholder="例: 100"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              disabled={!hasNumbers}
+            />
+            を
+            <input
+              type="text"
+              aria-label="移動先の番号"
+              placeholder="例: 119"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              disabled={!hasNumbers}
+            />
+            の
+            <select
+              aria-label="前か後ろか"
+              value={side}
+              onChange={(e) => setSide(e.target.value as MoveSide)}
+              disabled={!hasNumbers}
+            >
+              <option value="after">後ろ</option>
+              <option value="before">前</option>
+            </select>
+            へ
+            <button type="submit" className="btn" disabled={!source.trim() || !target.trim()}>
+              移動
+            </button>
+            <span className="move-form-history">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={undo}
+                disabled={history.length <= 1}
+              >
+                1つ戻す
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={reset}
+                disabled={unchanged}
+              >
+                最初の並びに戻す
+              </button>
+            </span>
+          </form>
+
+          <p className="field-note">
+            {hasNumbers
+              ? '番号は元のファイル名の番号です。100-102 のように複数枚をまとめて動かせます。'
+              : 'ファイル名に番号がないため、ドラッグか ←→ で動かしてください'}
+          </p>
+          {status && (
+            <p className="field-note" role="status">
+              {status}
+            </p>
+          )}
+          {plan.renumbered && (
+            <p className="field-note">
+              同じ名前の画像があるため、全体を 001 からの連番に振り直します
+            </p>
+          )}
+        </>
+      )}
+
+      <ErrorMessage>{error || undefined}</ErrorMessage>
+
+      {session && plan && (
+        <>
+          <ThumbGrid
+            images={session.zip.images}
+            order={order}
+            names={plan.names}
+            thumbs={session.thumbs}
+            highlighted={highlighted}
+            onMove={handleCardMove}
+          />
+
+          {building && <Loading label="ZIP を作成中…" />}
+
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn"
+              onClick={handleDownload}
+              disabled={unchanged || building}
+            >
+              ZIP をダウンロード
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

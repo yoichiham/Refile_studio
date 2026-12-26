@@ -2,22 +2,8 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { bytesToBlob } from '../../lib/download';
 import { moveItems, planNames } from './logic';
+import { TEST_DATE, makeZip, readBack } from './testZip';
 import { openZip } from './zip';
-
-const date = new Date(Date.UTC(2024, 4, 3, 21, 15, 30));
-async function makeZip(files: Record<string, number[]>, encodeFileName?: (n: string) => string) {
-  const zip = new JSZip();
-  for (const [name, bytes] of Object.entries(files)) {
-    zip.file(name, new Uint8Array(bytes), { date, createFolders: false });
-  }
-  return zip.generateAsync({ type: 'blob', ...(encodeFileName && { encodeFileName }) });
-}
-const readBack = async (blob: Blob) => {
-  const zip = await JSZip.loadAsync(blob);
-  const out: Record<string, number[]> = {};
-  for (const f of Object.values(zip.files)) out[f.name] = [...(await f.async('uint8array'))];
-  return { out, zip };
-};
 
 it('Shift_JIS のフォルダ名を読め、UTF-8 で書き出す', async () => {
   const blob = await makeZip({ 'DIR/1.jpg': [1], 'DIR/2.jpg': [2] }, (n) =>
@@ -48,7 +34,7 @@ it('バイト列と更新日時を保ち、画像以外を残し、管理ファ�
     await zip.build(order, planNames(zip.images, order).names),
   );
   expect(out).toEqual({ '1.jpg': [2], '2.jpg': [1, 255, 0], 'readme.txt': [3] });
-  expect(result.files['2.jpg'].date).toEqual(date);
+  expect(result.files['2.jpg'].date).toEqual(TEST_DATE);
 });
 
 it('区切りが \\ の ZIP は / に直して書き出す', async () => {
