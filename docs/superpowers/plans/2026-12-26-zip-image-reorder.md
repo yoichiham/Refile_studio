@@ -71,9 +71,9 @@
   ```
   `images` は自然順。`dir` は画像のあるフォルダで、区切りを `/` にそろえ末尾に `/` を付ける（直下なら `''`）。`others` は元のパスのまま。
 
-- [ ] **Step 1: ブランチを作る** — `git switch -c feat/zip-image-reorder`
+- [x] **Step 1: ブランチを作る** — `git switch -c feat/zip-image-reorder`
 
-- [ ] **Step 2: 失敗するテストを書く**
+- [x] **Step 2: 失敗するテストを書く**
 
 ```ts
 const ok = (r: ZipContents | { error: string }) => {
@@ -133,13 +133,13 @@ describe('classifyEntries', () => {
 });
 ```
 
-- [ ] **Step 3: 失敗を確認する** — `npx vitest run src/tools/zip-images`、期待：`logic` を解決できず FAIL
+- [x] **Step 3: 失敗を確認する** — `npx vitest run src/tools/zip-images`、期待：`logic` を解決できず FAIL
 
-- [ ] **Step 4: 実装する** — 並べ替えはファイル名全体を `new Intl.Collator('ja', { numeric: true, sensitivity: 'base' })` で比べる（`001 (2).jpg` が `001.jpg` より前になる点もエクスプローラーに合う）。
+- [x] **Step 4: 実装する** — 並べ替えはファイル名全体を `new Intl.Collator('ja', { numeric: true, sensitivity: 'base' })` で比べる（`001 (2).jpg` が `001.jpg` より前になる点もエクスプローラーに合う）。
 
-- [ ] **Step 5: 成功を確認する** — `npx vitest run src/tools/zip-images`、期待：PASS
+- [x] **Step 5: 成功を確認する** — `npx vitest run src/tools/zip-images`、期待：PASS
 
-- [ ] **Step 6: コミット** — `feat: ZIP内の画像を分類するロジックを追加`
+- [x] **Step 6: コミット** — `feat: ZIP内の画像を分類するロジックを追加`
 
 ---
 
@@ -167,7 +167,7 @@ describe('classifyEntries', () => {
   ```
   `moveItems` は、結果が同じ並びなら**引数の `order` をそのまま返す**（呼び出し側が `===` で「変化なし」を判定する）。
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: 失敗するテストを書く**
 
 `pageRange.test.ts` に追加：
 ```ts
@@ -270,17 +270,17 @@ it('outputZipName', () => {
 });
 ```
 
-- [ ] **Step 2: 失敗を確認する** — `npx vitest run src/lib/pageRange.test.ts src/tools/zip-images`、期待：追加分が FAIL
+- [x] **Step 2: 失敗を確認する** — `npx vitest run src/lib/pageRange.test.ts src/tools/zip-images`、期待：追加分が FAIL
 
-- [ ] **Step 3: `parsePageRange` に `min = 1` を追加する** — 下限の判定 3 か所と、空文字時の配列生成に反映する。
+- [x] **Step 3: `parsePageRange` に `min = 1` を追加する** — 下限の判定 3 か所と、空文字時の配列生成に反映する。
 
-- [ ] **Step 4: `logic.ts` の 4 関数を実装する**
+- [x] **Step 4: `logic.ts` の 4 関数を実装する**
   - `parseMove`：全角数字を半角にしてから `parsePageRange(input, MAX_IMAGE_NUMBER, 0)` に渡す。空欄は「全ページ」になるため先に弾く。`parsePageRange` のエラーはすべて番号の形式エラーに置き換える。検査順は、動かす側の形式 → なし → 重複、移動先の形式 → なし → 重複、最後に移動先の包含。
   - `planNames`：席の名前は `images[i].stem`。連番の桁数は `Math.max(3, String(images.length).length)`。
 
-- [ ] **Step 5: 成功を確認する** — `npx vitest run src/lib/pageRange.test.ts src/tools/zip-images`、期待：PASS（既存の `parsePageRange` テストも変更なしで通る）
+- [x] **Step 5: 成功を確認する** — `npx vitest run src/lib/pageRange.test.ts src/tools/zip-images`、期待：PASS（既存の `parsePageRange` テストも変更なしで通る）
 
-- [ ] **Step 6: コミット** — `feat: 番号指定の移動と名前の付け直しロジックを追加`
+- [x] **Step 6: コミット** — `feat: 番号指定の移動と名前の付け直しロジックを追加`
 
 ---
 
@@ -304,7 +304,7 @@ it('outputZipName', () => {
   export function openZip(file: Blob): Promise<LoadedZip>; // 失敗時は日本語メッセージの Error
   ```
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: 失敗するテストを書く**
 
 Shift_JIS の ZIP は `encodeFileName` で作る。日本語名を直接渡すと JSZip が Unicode 名の拡張情報を付けてしまい、文字化けを再現できないため、ASCII の仮名を置き換える。
 
@@ -360,16 +360,16 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
 });
 ```
 
-- [ ] **Step 2: 失敗を確認する** — `npx vitest run src/tools/zip-images/zip.test.ts`、期待：`zip` を解決できず FAIL
+- [x] **Step 2: 失敗を確認する** — `npx vitest run src/tools/zip-images/zip.test.ts`、期待：`zip` を解決できず FAIL
 
-- [ ] **Step 3: 実装する**
+- [x] **Step 3: 実装する**
   - `decodeZipName`：`new TextDecoder('utf-8', { fatal: true })` を試し、例外なら `shift_jis`。`loadAsync` の `decodeFileName` に渡す。
   - エラーの判別：JSZip の `Encrypted zip` で始まるメッセージだけをパスワードエラーにし、それ以外の読み込み失敗は `ZIP_LOAD_ERROR`。`classifyEntries` のエラーはその文言のまま投げる。
   - `build`：新しい JSZip に `order` 順の画像（`dir + names.get(path)`）、続けて `others`（`\` を `/` に置換）を入れる。各ファイルに `{ date: 元の日時, createFolders: false }`、圧縮は `STORE`。
 
-- [ ] **Step 4: 成功を確認する** — `npx vitest run src/tools/zip-images`、期待：PASS
+- [x] **Step 4: 成功を確認する** — `npx vitest run src/tools/zip-images`、期待：PASS
 
-- [ ] **Step 5: コミット** — `feat: ZIPの読み込みと並び替え後の書き出しを追加`
+- [x] **Step 5: コミット** — `feat: ZIPの読み込みと並び替え後の書き出しを追加`
 
 ---
 
@@ -420,7 +420,7 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
 - 番号のある画像が 1 枚もないとき：番号の入力欄を無効にし、`ファイル名に番号がないため、ドラッグか ←→ で動かしてください` を表示
 - 各カード：新しい名前。名前が変わるときだけ `元 100.jpg` を添える。←→ の `aria-label` は `100.jpg を前へ移動`／`100.jpg を後ろへ移動`（元の名前）
 
-- [ ] **Step 1: 失敗するテストを書く** — `SessionProvider` で囲んで描画し、`downloadBlob` は `vi.mock('../../lib/download')` で差し替える。ZIP は Task 3 と同じ方法で `001.jpg`〜`005.jpg` を作り、`input[type=file]` に `fireEvent.change` で渡す。カードの順は新しい名前の要素から読む。
+- [x] **Step 1: 失敗するテストを書く** — `SessionProvider` で囲んで描画し、`downloadBlob` は `vi.mock('../../lib/download')` で差し替える。ZIP は Task 3 と同じ方法で `001.jpg`〜`005.jpg` を作り、`input[type=file]` に `fireEvent.change` で渡す。カードの順は新しい名前の要素から読む。
 
 | テスト名 | 操作 | 確認 |
 |---|---|---|
@@ -435,9 +435,9 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
 | 書き出しに失敗したら知らせる | `build` を失敗させてダウンロード | `ZIP の作成に失敗しました`。並びは不変で、ボタンは再び押せる |
 | 番号のない画像だけのとき | `a.jpg`・`b.jpg` の ZIP | 案内文が出て、番号の入力欄が無効 |
 
-- [ ] **Step 2: 失敗を確認する** — `npx vitest run src/tools/zip-images/ZipImagesTool.test.tsx`、期待：FAIL
+- [x] **Step 2: 失敗を確認する** — `npx vitest run src/tools/zip-images/ZipImagesTool.test.tsx`、期待：FAIL
 
-- [ ] **Step 3: アイコンと登録を追加する** — `IconName` に `'zip-images'` を追加。`registry.tsx` では `heic` の直後に次を入れる。
+- [x] **Step 3: アイコンと登録を追加する** — `IconName` に `'zip-images'` を追加。`registry.tsx` では `heic` の直後に次を入れる。
   ```ts
   {
     id: 'zip-images',
@@ -449,11 +449,11 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
   },
   ```
 
-- [ ] **Step 4: `ThumbGrid` と `ZipImagesTool` を実装する** — 一覧は既存の `.thumb-grid`・`.thumb` を使い、カードの `key` は `path`。サムネイルがない間は灰色の枠を出す。カードは `React.memo` で包む（1000 枚でも、変わったカードだけを再描画するため）。`names` は `useMemo` で計算する。
+- [x] **Step 4: `ThumbGrid` と `ZipImagesTool` を実装する** — 一覧は既存の `.thumb-grid`・`.thumb` を使い、カードの `key` は `path`。サムネイルがない間は灰色の枠を出す。カードは `React.memo` で包む（1000 枚でも、変わったカードだけを再描画するため）。`names` は `useMemo` で計算する。
 
-- [ ] **Step 5: 成功を確認する** — `npx vitest run src/tools/zip-images && npm run lint && npx tsc --noEmit`、期待：テスト PASS、lint は既存の警告のみ、型エラーなし
+- [x] **Step 5: 成功を確認する** — `npx vitest run src/tools/zip-images && npm run lint && npx tsc --noEmit`、期待：テスト PASS、lint は既存の警告のみ、型エラーなし
 
-- [ ] **Step 6: コミット** — `feat: ZIP画像並び替えツールを追加`
+- [x] **Step 6: コミット** — `feat: ZIP画像並び替えツールを追加`
 
 ---
 
@@ -473,7 +473,7 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
   export function dropSide(clientX: number, rect: { left: number; width: number }): MoveSide; // logic.ts
   ```
 
-- [ ] **Step 1: 失敗するテストを書く** — jsdom は画像を描画できないため、`vi.mock('./thumbnail')` で `createThumbnail` を差し替える。
+- [x] **Step 1: 失敗するテストを書く** — jsdom は画像を描画できないため、`vi.mock('./thumbnail')` で `createThumbnail` を差し替える。
 
 | テスト名 | 確認 |
 |---|---|
@@ -481,20 +481,20 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
 | ツールを離れて戻ると続きから作る | 5 枚中 2 枚の作成後に `SessionProvider` 内でツールだけを外して戻す。並びが残り、5 枚とも表示され、`createThumbnail` は作成済みの 2 枚には再び呼ばれない |
 | `dropSide` | `rect = { left: 100, width: 50 }` で、`124` は `before`、`125` は `after` |
 
-- [ ] **Step 2: 失敗を確認する** — `npx vitest run src/tools/zip-images`、期待：追加分が FAIL
+- [x] **Step 2: 失敗を確認する** — `npx vitest run src/tools/zip-images`、期待：追加分が FAIL
 
-- [ ] **Step 3: サムネイル作成を実装する**
+- [x] **Step 3: サムネイル作成を実装する**
   - `createThumbnail`：`batchTargetSize(w, h, { kind: 'longEdge', px: 260 })` の寸法、背景は白、`toDataURL('image/jpeg', 0.7)`。
   - `useZipThumbnails`：`session.thumbs` にない画像を最初の並び順に 1 枚ずつ作り、結果を `session.thumbs` に直接書く。画面への反映はフック内の state で行い、200ms ごとにまとめる（`useToolState` は更新のたびに全利用箇所を再描画するため、進捗には使わない）。セッションの変更時とアンマウント時は、次の 1 枚に進まず止める。
 
-- [ ] **Step 4: ドラッグと強調表示を実装する**
+- [x] **Step 4: ドラッグと強調表示を実装する**
   - カードを `draggable`、中の `img` を `draggable={false}` にする。`dragstart` で `dataTransfer.setData('text/plain', path)`（Firefox で必要）と `effectAllowed = 'move'`。動かしている画像は `ThumbGrid` 内の state で持ち、外から来たファイルのドラッグには反応しない。
   - `dropSide` の結果に応じて `.is-drop-before`／`.is-drop-after` を付け、`--accent` の縦線を出す。落としたら `onMove`。
   - 移動した画像に `.is-moved`（枠と背景に `--accent`・`--accent-soft`）を付け、次の操作で外す。番号で動かしたときは、先頭の 1 枚へ `scrollIntoView?.({ block: 'center', behavior: 'smooth' })`（jsdom には関数がない）。
 
-- [ ] **Step 5: 成功を確認する** — `npm run test && npm run lint && npm run build`、期待：テスト PASS、lint は既存の警告のみ、ビルド成功
+- [x] **Step 5: 成功を確認する** — `npm run test && npm run lint && npm run build`、期待：テスト PASS、lint は既存の警告のみ、ビルド成功
 
-- [ ] **Step 6: コミット** — `feat: ZIP画像並び替えにサムネイルとドラッグ操作を追加`
+- [x] **Step 6: コミット** — `feat: ZIP画像並び替えにサムネイルとドラッグ操作を追加`
 
 ---
 
@@ -503,7 +503,7 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
 **Files:**
 - Modify: `SPEC.md`、`TASKS.md`、`README.md`、`docs/superpowers/specs/2026-12-26-zip-image-reorder-design.md`
 
-- [ ] **Step 1: 開発サーバーで確認する** — `.claude/launch.json` の `dev` を起動し `#/zip-images` を開く。番号を描いた 3000×2000 の JPEG 150 枚（`001.jpg`〜`150.jpg`）の ZIP をページ内で作り、投入エリアに渡す。
+- [x] **Step 1: 開発サーバーで確認する** — `.claude/launch.json` の `dev` を起動し `#/zip-images` を開く。番号を描いた 3000×2000 の JPEG 150 枚（`001.jpg`〜`150.jpg`）の ZIP をページ内で作り、投入エリアに渡す。
 
 | 確認すること | 期待 |
 |---|---|
@@ -514,14 +514,14 @@ it('パスワード付き・破損・画像なしを区別する', async () => {
 | ダークモード、幅 768px | 読めて、はみ出さない |
 | コンソールとネットワーク | エラーなし、外部送信なし |
 
-- [ ] **Step 2: 500MB 前後の ZIP で確認する** — 読み込み・サムネイル作成・書き出しが完走し、タブが落ちないこと。不安定なら `MAX_ZIP_BYTES`、`ZIP_SIZE_ERROR`、テスト、仕様の値をそろえて下げる。
+- [x] **Step 2: 500MB 前後の ZIP で確認する** — 読み込み・サムネイル作成・書き出しが完走し、タブが落ちないこと。不安定なら `MAX_ZIP_BYTES`、`ZIP_SIZE_ERROR`、テスト、仕様の値をそろえて下げる。
 
-- [ ] **Step 3: ドキュメントを更新する**
+- [x] **Step 3: ドキュメントを更新する**
   - `SPEC.md`：改訂履歴に v1.6、§1.1 の対象一覧に追加、§6.8「ZIP 画像並び替え（id: zip-images）」を新設（操作・名前の付け直し・上限・エラー文言）、§10 に受入条件を 1 行。
   - `TASKS.md`：Phase 11 を追加し、済んだ項目を `[x]` に。「Windows 実機で確認（エクスプローラー製 ZIP の読み込み・展開後の並び順）」は `[ ]` のまま残す。
   - `README.md`：ツール一覧に 1 行追加し、技術スタックの「ZIP 生成」を「ZIP 読み込み・生成」に。
   - 設計書 §6.1 の「未検証」を、確認結果に合わせて直す。
 
-- [ ] **Step 4: 全体を確認する** — `npm run lint && npm run test && npm run build`、期待：すべて成功
+- [x] **Step 4: 全体を確認する** — `npm run lint && npm run test && npm run build`、期待：すべて成功
 
-- [ ] **Step 5: コミット** — `docs: ZIP画像並び替えツールの仕様とタスクを追記`
+- [x] **Step 5: コミット** — `docs: ZIP画像並び替えツールの仕様とタスクを追記`
