@@ -46,6 +46,13 @@ it('区切りが \\ の ZIP は / に直して書き出す', async () => {
   expect(Object.keys(out).sort()).toEqual(['ch/1.jpg', 'ch/2.jpg', 'ch/memo.txt']);
 });
 
+it('同じ名前のファイルが複数ある ZIP は、片方を黙って捨てずに断る', async () => {
+  const blob = await makeZip({ '1.jpg': [1], '2.jpg': [2] }, (n) => n.replace('2', '1'));
+  await expect(openZip(blob)).rejects.toThrow(
+    'ZIPの中に同じ名前のファイルが複数あるため操作できません',
+  );
+});
+
 it('パスワード付き・破損・画像なしを区別する', async () => {
   const bytes = await new JSZip().file('1.jpg', 'x').generateAsync({ type: 'uint8array' });
   // セントラルディレクトリ（PK\x01\x02）の +8 バイト目、bit 0 が暗号化フラグ

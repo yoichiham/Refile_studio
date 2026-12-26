@@ -43,6 +43,28 @@ describe('classifyEntries', () => {
       ['page_001.png', 'page_001', '.png', 1],
     ]);
   });
+  it('枝番の記号や先頭の 0 も Windows の順に並べ、ZIP 内の格納順に左右されない', () => {
+    const expected = [
+      '001.jpg',
+      '1.jpg',
+      '119 (2).jpg',
+      '119(2).jpg',
+      '119.jpg',
+      '119_2.jpg',
+      '119-2.jpg',
+      '120.jpg',
+      'か.jpg',
+      'が.jpg',
+    ];
+    const names = (input: string[]) => ok(classifyEntries(input)).images.map((i) => i.name);
+    expect(names([...expected])).toEqual(expected);
+    expect(names([...expected].reverse())).toEqual(expected);
+  });
+  it('区切りの違いだけで同じ名前になるファイルがあればエラー', () => {
+    expect(classifyEntries(['ch/1.jpg', 'ch\\memo.txt', 'ch/memo.txt'])).toEqual({
+      error: 'ZIPの中に同じ名前のファイルが複数あるため操作できません',
+    });
+  });
   it('000 は 0 番、99999 を超える数字は番号なしとして扱う', () => {
     const { images } = ok(classifyEntries(['000.jpg', '20261226.jpg']));
     expect(images.map((i) => i.number)).toEqual([0, null]);
@@ -110,6 +132,16 @@ describe('parseMove', () => {
   ])('形式が不正（%s → %s）', (s, t) => {
     expect(parseMove(s, t, images)).toEqual({
       error: '番号の形式が正しくありません（例: 100 または 100-102）',
+    });
+  });
+  it('空白で区切った数字を 1 つの番号につなげない', () => {
+    const error = '番号の形式が正しくありません（例: 100 または 100-102）';
+    expect(parseMove('1 2', '5', images)).toEqual({ error });
+    expect(parseMove('1　2', '5', images)).toEqual({ error });
+    expect(parseMove('5', '1 2', images)).toEqual({ error });
+    expect(parseMove(' 1 - 3 , 5 ', '9', images)).toEqual({
+      moved: ['001.jpg', '002.jpg', '003.jpg', '005.jpg'],
+      target: '009.jpg',
     });
   });
   it('存在しない番号を具体的に示す', () => {

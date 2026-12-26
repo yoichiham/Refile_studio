@@ -171,6 +171,25 @@ describe('ZipImagesTool', () => {
     expect(cards()).toEqual(['801.jpg', '802.jpg']);
   });
 
+  it('ツールを離れる前に始めた読み込みが、戻ったあとの作業を上書きしない', async () => {
+    const slow = await openZip(await zipFile({ '901.jpg': [1] }));
+    let finishSlow!: (zip: LoadedZip) => void;
+    const app = (visible: boolean) => (
+      <SessionProvider>{visible && <ZipImagesTool />}</SessionProvider>
+    );
+    const { rerender } = render(app(true));
+    vi.mocked(openZip).mockReturnValueOnce(new Promise((resolve) => (finishSlow = resolve)));
+    drop(new File(['x'], 'slow.zip'));
+    rerender(app(false));
+    rerender(app(true));
+    drop(await zipFile(FIVE));
+    await waitFor(() => expect(cards()).toHaveLength(5));
+    await move('2', '4');
+    finishSlow(slow);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(cards()).toEqual(MOVED_2_AFTER_4);
+  });
+
   it('←→ で隣へ動かせる', async () => {
     await openTool();
     expect(button('001.jpg を前へ移動')).toBeDisabled();

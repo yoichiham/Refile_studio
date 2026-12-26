@@ -55,8 +55,11 @@ export function ZipImagesTool() {
   // 番号で動かすたびに増やし、動いた画像までスクロールさせる
   const [scrollRequest, setScrollRequest] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
-  const request = useLatestRequest();
+  const { begin, isCurrent, invalidate } = useLatestRequest();
   const thumbs = useZipThumbnails(session);
+
+  // ツールを離れたら読み込みを捨てる。戻ってから始めた作業を、古い結果で上書きしないため
+  useEffect(() => invalidate, [invalidate]);
 
   useEffect(() => {
     if (scrollRequest === 0) return;
@@ -77,11 +80,11 @@ export function ZipImagesTool() {
     const file = valid[0];
     if (!file) return;
     setLoading(true);
-    const token = request.begin();
+    const token = begin();
     try {
       const zip = await openZip(file);
       // 読み込み中に別の ZIP が選び直されていたら、この結果は捨てる
-      if (!request.isCurrent(token)) return;
+      if (!isCurrent(token)) return;
       setSession({ fileName: file.name, zip, thumbs: new Map() });
       setHistory([zip.images.map((image) => image.path)]);
       setSource('');
@@ -90,9 +93,9 @@ export function ZipImagesTool() {
       setHighlighted(NONE);
     } catch (e) {
       // 今の並びは残す（誤って壊れた ZIP を落としただけで作業を失わせない）
-      if (request.isCurrent(token)) setError(e instanceof Error ? e.message : ZIP_LOAD_ERROR);
+      if (isCurrent(token)) setError(e instanceof Error ? e.message : ZIP_LOAD_ERROR);
     } finally {
-      if (request.isCurrent(token)) setLoading(false);
+      if (isCurrent(token)) setLoading(false);
     }
   };
 

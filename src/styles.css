@@ -1383,9 +1383,6 @@ input[type='range'] {
 
 /* 100 枚を超えると縦に長くなるため、移動の操作は上に、ダウンロードは下に固定する */
 .zip-controls {
-  position: sticky;
-  top: var(--topbar-h);
-  z-index: 5;
   padding: 10px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -1396,9 +1393,6 @@ input[type='range'] {
 }
 
 .zip-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   padding: 12px 0;
   background: var(--bg);
   border-top: 1px solid var(--border);
@@ -1407,6 +1401,23 @@ input[type='range'] {
 .zip-footer .field-note,
 .zip-footer .loading {
   margin: 0;
+}
+
+/* 画面が小さいと、固定した操作欄が縦に伸びて画像を隠すため、余裕があるときだけ固定する */
+@media (min-width: 740px) and (min-height: 560px) {
+  .zip-controls,
+  .zip-footer {
+    position: sticky;
+    z-index: 5;
+  }
+
+  .zip-controls {
+    top: var(--topbar-h);
+  }
+
+  .zip-footer {
+    bottom: 0;
+  }
 }
 
 /* 「100 を 119 の後ろへ」を1行の文として読めるように並べる */

@@ -1,5 +1,10 @@
 import type JSZip from 'jszip';
-import { type ZipContents, classifyEntries, normalizeSeparators } from './logic';
+import {
+  DUPLICATE_NAMES_ERROR,
+  type ZipContents,
+  classifyEntries,
+  normalizeSeparators,
+} from './logic';
 
 export const ZIP_PASSWORD_ERROR = 'パスワードで保護されたZIPは操作できません';
 export const ZIP_LOAD_ERROR = 'ファイルを読み込めませんでした';
@@ -31,16 +36,42 @@ export function decodeZipName(bytes: Uint8Array): string {
   }
 }
 
+/**
+ * 同じ名前のファイルが 2 回登録されたかを調べられるようにする。
+ * JSZip は名前をキーに持つため、同名のファイルがあると先のものをエラーなしで捨てる。
+ */
+function watchDuplicates(zip: JSZip): () => boolean {
+  const names = new Set<string>();
+  let duplicated = false;
+  const addFile = zip.file as (...args: unknown[]) => unknown;
+  zip.file = function (this: JSZip, ...args: unknown[]) {
+    const [name, data, options] = args as [string, unknown, { dir?: boolean } | undefined];
+    // 引数 1 つの呼び出しは取得なので数えない
+    if (data !== undefined && !options?.dir) {
+      if (names.has(name)) duplicated = true;
+      names.add(name);
+    }
+    return addFile.apply(this, args);
+  } as JSZip['file'];
+  return () => duplicated;
+}
+
 async function loadZip(file: Blob): Promise<JSZip> {
+  let hasDuplicates: () => boolean;
+  let zip: JSZip;
   try {
     const { default: JSZip } = await import('jszip');
-    return await JSZip.loadAsync(file, {
+    zip = new JSZip();
+    hasDuplicates = watchDuplicates(zip);
+    await zip.loadAsync(file, {
       decodeFileName: (bytes) => decodeZipName(bytes as Uint8Array),
     });
   } catch (e) {
     const encrypted = e instanceof Error && e.message.startsWith('Encrypted zip');
     throw new Error(encrypted ? ZIP_PASSWORD_ERROR : ZIP_LOAD_ERROR);
   }
+  if (hasDuplicates()) throw new Error(DUPLICATE_NAMES_ERROR);
+  return zip;
 }
 
 /** ZIP を開いて中身を分類する。失敗時は日本語メッセージの Error を投げる。 */

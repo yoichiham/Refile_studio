@@ -1,10 +1,12 @@
 import { validateBatchCount } from '../../lib/batch';
 import { parsePageRange } from '../../lib/pageRange';
+import { compareLikeExplorer } from './explorerOrder';
 
 export const ZIP_TYPE_ERROR = 'ZIP ファイルを選択してください';
 export const ZIP_SIZE_ERROR = 'ファイルサイズは500MB以下にしてください';
 export const NO_IMAGES_IN_ZIP_ERROR = 'ZIPの中に画像が見つかりませんでした';
 export const MULTIPLE_DIRS_ERROR = '画像が複数のフォルダに分かれているZIPには対応していません';
+export const DUPLICATE_NAMES_ERROR = 'ZIPの中に同じ名前のファイルが複数あるため操作できません';
 export const NUMBER_FORMAT_ERROR = '番号の形式が正しくありません（例: 100 または 100-102）';
 export const TARGET_IN_MOVED_ERROR = '移動先には、動かす画像以外の番号を指定してください';
 
@@ -42,9 +44,6 @@ export interface ZipContents {
 const IMAGE_NAME = /^(.*)(\.(?:jpe?g|png|webp|gif|bmp))$/i;
 const OS_FILE = /^(?:thumbs\.db|desktop\.ini|\.ds_store|\._.*)$/i;
 
-// 数字を数値として比べる自然順。Windows に合わせ大文字小文字は区別しない。
-const naturalOrder = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
-
 /**
  * ZIP ファイルを拡張子とサイズで検証する。エラーは日本語、正常は null。
  * MIME は OS により application/zip・application/x-zip-compressed・空と変わるため見ない。
@@ -72,12 +71,16 @@ export function classifyEntries(paths: readonly string[]): ZipContents | { error
   const images: ZipImage[] = [];
   const others: string[] = [];
   const dirs = new Set<string>();
+  const seen = new Set<string>();
 
   for (const path of paths) {
     const normalized = normalizeSeparators(path);
     const nameStart = normalized.lastIndexOf('/') + 1;
     const name = normalized.slice(nameStart);
     if (normalized.startsWith('__MACOSX/') || OS_FILE.test(name)) continue;
+    // 区切りをそろえて書き出すため、`a\b` と `a/b` が両方あると片方が消えてしまう
+    if (seen.has(normalized)) return { error: DUPLICATE_NAMES_ERROR };
+    seen.add(normalized);
 
     const image = IMAGE_NAME.exec(name);
     if (!image) {
@@ -94,7 +97,7 @@ export function classifyEntries(paths: readonly string[]): ZipContents | { error
   const countError = validateBatchCount(images.length, MAX_ZIP_IMAGES);
   if (countError) return { error: countError };
 
-  images.sort((a, b) => naturalOrder.compare(a.name, b.name));
+  images.sort((a, b) => compareLikeExplorer(a.name, b.name));
   return { dir: [...dirs][0], images, others };
 }
 
@@ -106,6 +109,8 @@ function resolveNumbers(
   const halfWidth = input.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
   // 空欄は parsePageRange では「全ページ」の意味になるため、先に弾く
   if (halfWidth.trim() === '') return { error: NUMBER_FORMAT_ERROR };
+  // parsePageRange は空白を取り除くため、「1 2」が 12 番になり別の画像が動いてしまう
+  if (/\d\s+\d/.test(halfWidth)) return { error: NUMBER_FORMAT_ERROR };
   const range = parsePageRange(halfWidth, MAX_IMAGE_NUMBER, 0);
   if ('error' in range) return { error: NUMBER_FORMAT_ERROR };
 
