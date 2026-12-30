@@ -32,6 +32,13 @@ export function progressLabel({ phase, done, total }: EpubProgress): string {
   return `${phase === 'inspect' ? '余白を確認中 ' : ''}${done} / ${total} ページ`;
 }
 
+/** 0〜1 の進み具合。余白を切るときは全ページを2回読むため、調べる段階を前半とする。 */
+export function progressRatio({ phase, done, total }: EpubProgress, trim: boolean): number {
+  const ratio = done / total;
+  if (!trim) return ratio;
+  return phase === 'inspect' ? ratio / 2 : 0.5 + ratio / 2;
+}
+
 /**
  * 画像を渡された順に1枚1ページで並べた、固定レイアウトの EPUB 3 を作る。
  * 読めない画像があれば、ページが抜けた本を作らずに失敗する。

@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type EpubSource, buildEpub } from './build';
+import { type EpubSource, buildEpub, progressLabel, progressRatio } from './build';
 import { inspectImage, prepareImage } from './image';
 import type { EpubOptions } from './logic';
 
@@ -111,6 +111,21 @@ describe('buildEpub', () => {
     // ZIP から取り出せない場合も同じ
     const broken = { name: '012.jpg', read: () => Promise.reject(new Error('Corrupted zip')) };
     await expect(buildEpub([broken], OPTIONS)).rejects.toThrow(message);
+  });
+});
+
+describe('進み具合の表示', () => {
+  it('段階とページ数を示す', () => {
+    expect(progressLabel({ phase: 'inspect', done: 3, total: 10 })).toBe(
+      '余白を確認中 3 / 10 ページ',
+    );
+    expect(progressLabel({ phase: 'build', done: 3, total: 10 })).toBe('3 / 10 ページ');
+  });
+
+  it('余白を調べるときは、調べる段階を前半とする', () => {
+    expect(progressRatio({ phase: 'build', done: 5, total: 10 }, false)).toBe(0.5);
+    expect(progressRatio({ phase: 'inspect', done: 5, total: 10 }, true)).toBe(0.25);
+    expect(progressRatio({ phase: 'build', done: 5, total: 10 }, true)).toBe(0.75);
   });
 });
 

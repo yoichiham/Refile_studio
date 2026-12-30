@@ -15,6 +15,7 @@ import {
   type EpubProgress,
   buildEpub,
   progressLabel,
+  progressRatio,
 } from '../../lib/epub/build';
 import { EpubSettings } from '../../lib/epub/EpubSettings';
 import { TrimPreview } from '../../lib/epub/TrimPreview';
@@ -266,7 +267,7 @@ export function ZipToEpubTool() {
 
           {current && (
             <ProgressBar
-              done={finished}
+              done={finished + (pages ? progressRatio(pages, trim) : 0)}
               total={volumes.length}
               label={`変換中… ${finished} / ${volumes.length} 件（${current.name}${pages ? ` ・ ${progressLabel(pages)}` : ''}）`}
             />
