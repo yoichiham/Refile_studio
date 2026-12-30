@@ -59,6 +59,15 @@ export function normalizeSeparators(path: string): string {
   return path.replace(/\\/g, '/');
 }
 
+const MAX_LISTED_FILES = 3;
+
+/** ファイル名を「a.txt、b.txt、c.txt ほか2件」の形で並べる。 */
+export function listFiles(paths: readonly string[]): string {
+  const listed = paths.slice(0, MAX_LISTED_FILES).map(normalizeSeparators).join('、');
+  const rest = paths.length - MAX_LISTED_FILES;
+  return rest > 0 ? `${listed} ほか${rest}件` : listed;
+}
+
 function imageNumber(stem: string): number | null {
   const digits = /(\d+)\D*$/.exec(stem);
   if (!digits) return null;
@@ -220,6 +229,11 @@ export function planNames(
   const extByPath = new Map(images.map(({ path, ext }) => [path, ext]));
   const names = new Map(order.map((path, i) => [path, `${seats[i]}${extByPath.get(path)}`]));
   return { names, renumbered };
+}
+
+/** 本のタイトルの最初の値。ZIP の名前から拡張子を除く。 */
+export function titleFromZipName(zipName: string): string {
+  return zipName.replace(/\.zip$/i, '').trim() || zipName;
 }
 
 /** 書き出す ZIP の名前。元のファイルと並べて置いても区別できるようにする。 */

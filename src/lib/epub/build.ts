@@ -10,6 +10,7 @@ import {
 } from './logic';
 
 const EPUB_MIME = 'application/epub+zip';
+export const EPUB_BUILD_ERROR = 'EPUB の作成に失敗しました';
 
 export interface EpubSource {
   /** 失敗したときに示すファイル名 */
@@ -20,10 +21,12 @@ export interface EpubSource {
 /**
  * 画像を渡された順に1枚1ページで並べた、固定レイアウトの EPUB 3 を作る。
  * 読めない画像があれば、ページが抜けた本を作らずに失敗する。
+ * onPage は1枚入れるたびに呼ぶ（枚数の多い本で進み具合を見せるため）。
  */
 export async function buildEpub(
   sources: readonly EpubSource[],
   options: EpubOptions,
+  onPage?: (done: number, total: number) => void,
 ): Promise<Blob> {
   const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
@@ -43,6 +46,7 @@ export async function buildEpub(
     add(`OEBPS/${paths.image}`, bytes);
     add(`OEBPS/${paths.text}`, buildPage(page, index, options.title));
     pages.push(page);
+    onPage?.(pages.length, sources.length);
   }
 
   add('OEBPS/nav.xhtml', buildNav(options.title, pages.length));
@@ -54,7 +58,12 @@ export async function buildEpub(
       modified: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
     }),
   );
-  return zip.generateAsync({ type: 'blob', mimeType: EPUB_MIME, compression: 'STORE' });
+  try {
+    return await zip.generateAsync({ type: 'blob', mimeType: EPUB_MIME, compression: 'STORE' });
+  } catch (cause) {
+    // メモリ不足などで起きる。英語のエラーを画面に出さない
+    throw new Error(EPUB_BUILD_ERROR, { cause });
+  }
 }
 
 async function readPage(source: EpubSource) {

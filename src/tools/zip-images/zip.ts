@@ -1,4 +1,5 @@
 import type JSZip from 'jszip';
+import type { EpubSource } from '../../lib/epub/build';
 import {
   DUPLICATE_NAMES_ERROR,
   type ZipContents,
@@ -100,4 +101,10 @@ export async function openZip(file: Blob): Promise<LoadedZip> {
       return out.generateAsync({ type: 'blob', compression: 'STORE' });
     },
   };
+}
+
+/** order の順に並べた画像を、EPUB の材料にする。 */
+export function epubSources(zip: LoadedZip, order: readonly string[]): EpubSource[] {
+  const names = new Map(zip.images.map((image) => [image.path, image.name]));
+  return order.map((path) => ({ name: names.get(path)!, read: () => zip.readImage(path) }));
 }

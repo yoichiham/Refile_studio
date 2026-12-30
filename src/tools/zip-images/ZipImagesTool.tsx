@@ -20,8 +20,8 @@ import {
   type MoveSide,
   type ZipContents,
   isSameOrder,
+  listFiles,
   moveItems,
-  normalizeSeparators,
   outputZipName,
   parseMove,
   pickAnchor,
@@ -33,7 +33,6 @@ import { useZipThumbnails } from './useZipThumbnails';
 import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
 
 const BUILD_ERROR = 'ZIP の作成に失敗しました';
-const MAX_LISTED_OTHERS = 3;
 const NONE: ReadonlySet<string> = new Set();
 const THUMB_SIZES: readonly { value: ThumbSize; label: string }[] = [
   { value: 'small', label: '小' },
@@ -45,9 +44,7 @@ const THUMB_SIZES: readonly { value: ThumbSize; label: string }[] = [
 function contentsSummary({ images, others }: ZipContents): string {
   const count = `${images.length} 枚の画像`;
   if (others.length === 0) return count;
-  const listed = others.slice(0, MAX_LISTED_OTHERS).map(normalizeSeparators).join('、');
-  const rest = others.length - MAX_LISTED_OTHERS;
-  return `${count} ・ 画像以外の ${others.length} 件はそのまま残します（${listed}${rest > 0 ? ` ほか${rest}件` : ''}）`;
+  return `${count} ・ 画像以外の ${others.length} 件はそのまま残します（${listFiles(others)}）`;
 }
 
 /** ZIP 内の連番画像を並び替え、名前を付け直して書き出すツール（SPEC §6.8）。 */

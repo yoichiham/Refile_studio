@@ -71,6 +71,24 @@ describe('buildEpub', () => {
     );
   });
 
+  it('1枚入れるたびに進み具合を知らせる', async () => {
+    const onPage = vi.fn();
+    await buildEpub([source('a.jpg', [1]), source('b.jpg', [1])], OPTIONS, onPage);
+    expect(onPage.mock.calls).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+  });
+
+  it('書き出しの失敗は日本語で伝える', async () => {
+    const spy = vi.spyOn(JSZip.prototype, 'generateAsync');
+    spy.mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
+    await expect(buildEpub([source('a.jpg', [1])], OPTIONS)).rejects.toThrow(
+      'EPUB の作成に失敗しました',
+    );
+    spy.mockRestore();
+  });
+
   it('本ごとに違う識別子を付ける', async () => {
     const id = async () => {
       const zip = await JSZip.loadAsync(

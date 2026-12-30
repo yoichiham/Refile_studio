@@ -3,6 +3,7 @@ import { MarkdownTool } from './md-to-pdf/MarkdownTool';
 import { ImageTool } from './image/ImageTool';
 import { HeicConvert } from './heic/HeicConvert';
 import { ZipImagesTool } from './zip-images/ZipImagesTool';
+import { ZipToEpubTool } from './zip-to-epub/ZipToEpubTool';
 import { PdfToImageTool } from './pdf-to-image/PdfToImageTool';
 import { PdfMergeTool } from './pdf-merge/PdfMergeTool';
 import { PdfPagesTool } from './pdf-pages/PdfPagesTool';
@@ -58,6 +59,14 @@ export const tools: ToolDefinition[] = [
     icon: 'zip-images',
     group: 'image',
     component: ZipImagesTool,
+  },
+  {
+    id: 'zip-to-epub',
+    title: 'ZIP → EPUB 変換',
+    description: '漫画などの画像が入った ZIP を、右開きで読める EPUB に変換します。',
+    icon: 'zip-to-epub',
+    group: 'image',
+    component: ZipToEpubTool,
   },
   {
     id: 'audio',
