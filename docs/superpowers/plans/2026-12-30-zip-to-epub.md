@@ -49,8 +49,8 @@ export function buildNav(title: string, pageCount: number): string;
 export function buildPage(page: EpubPage, index: number, title: string): string;
 ```
 
-- [ ] テストを書く：表紙は center、2枚目から right→left（左開きは逆）、横長は center で次は開始側、ずらすと2枚目が left で最初の横長まで有効。OPF の `page-progression-direction`・`rendition:layout`・`cover-image`・Kindle 向けの5項目・`original-resolution`（2枚目、1枚だけなら1枚目）。`&<>"'` の置き換えと制御文字の除去。
-- [ ] 失敗を確認 → 実装 → 成功を確認 → コミット
+- [x] テストを書く：表紙は center、2枚目から right→left（左開きは逆）、横長は center で次は開始側、ずらすと2枚目が left で最初の横長まで有効。OPF の `page-progression-direction`・`rendition:layout`・`cover-image`・Kindle 向けの5項目・`original-resolution`（2枚目、1枚だけなら1枚目）。`&<>"'` の置き換えと制御文字の除去。
+- [x] 失敗を確認 → 実装 → 成功を確認 → コミット
 
 左右の指定は `page-spread-left` / `page-spread-right`（接頭辞なし）、中央は `rendition:page-spread-center` を使う。EPUB 3.3 では接頭辞の有無は同じ意味で、接頭辞なしのほうが古いアプリでも通じるため。
 
@@ -70,13 +70,13 @@ export interface EpubSource { name: string; read: () => Promise<Blob> }
 export async function buildEpub(sources: readonly EpubSource[], options: EpubOptions): Promise<Blob>;
 ```
 
-- [ ] テストを書く：形式の判定（JPEG / PNG / GIF / WebP / BMP / 空）。`mimetype` が先頭・無圧縮・追加情報なし（38 バイト目から `application/epub+zip`）。画像のバイト列が一致し、渡した順に並ぶ。OPF に載ったファイルがすべて ZIP にある。読めない画像では「012.jpg を読み込めないため、EPUB を作成できませんでした」。
-- [ ] 失敗を確認 → 実装 → 成功を確認 → コミット
+- [x] テストを書く：形式の判定（JPEG / PNG / GIF / WebP / BMP / 空）。`mimetype` が先頭・無圧縮・追加情報なし（38 バイト目から `application/epub+zip`）。画像のバイト列が一致し、渡した順に並ぶ。OPF に載ったファイルがすべて ZIP にある。読めない画像では「012.jpg を読み込めないため、EPUB を作成できませんでした」。
+- [x] 失敗を確認 → 実装 → 成功を確認 → コミット
 
 ### タスク3：規格の検査と見本
 
-- [ ] ブラウザで `buildEpub` を動かし、右開き・左開き・ずらす・横長混在・1枚だけ・`&` を含むタイトル・WebP と BMP 混在の EPUB を作る
-- [ ] EPUBCheck で全部エラー 0 を確認する（警告は内容を見て判断する）
+- [x] ブラウザで `buildEpub` を動かし、右開き・左開き・ずらす・横長混在・1枚だけ・`&` を含むタイトル・WebP と BMP 混在の EPUB を作る
+- [x] EPUBCheck で全部エラー 0 を確認する（警告は内容を見て判断する）
 - [ ] 番号入りの見本を渡し、**ユーザーの確認を待つ**。合わない点があればタスク1・2を直してから次へ進む
 
 ### タスク4：「ZIP → EPUB 変換」ツール
