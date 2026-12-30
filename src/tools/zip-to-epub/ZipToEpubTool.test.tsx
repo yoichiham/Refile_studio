@@ -246,7 +246,7 @@ describe('ZipToEpubTool', () => {
   it('選択を消せる', async () => {
     render(tool);
     select(await zipFile('1巻.zip', PAGES));
-    fireEvent.click(button('選択したファイルを削除'));
+    fireEvent.click(button('選択を解除'));
     expect(rows()).toHaveLength(0);
   });
 });

@@ -151,7 +151,7 @@ export function MarkdownTool() {
             onClick={handleCopy}
             disabled={!text}
           >
-            {copied ? '✓ コピー済み' : <><Icon name="copy" size={15} /> コピー</>}
+            <Icon name={copied ? 'check' : 'copy'} size={15} /> {copied ? 'コピー済み' : 'コピー'}
           </button>
           <div className="export-menu">
             <button
@@ -207,7 +207,7 @@ export function MarkdownTool() {
               <button
                 type="button"
                 className="link-button"
-                style={{ margin: 0, display: 'inline' }}
+                style={{ margin: 0, padding: 0 }}
                 onClick={runPrefetch}
               >
                 今すぐ取得

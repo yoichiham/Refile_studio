@@ -25,11 +25,19 @@ import {
 import { type PageThumbnail, renderThumbnails } from './render';
 import { type RotationMap, extractToSinglePdf, splitToPdfs } from './build';
 
+/** ページへの操作の結果。1回の操作ごとに積み、「1つ戻す」で前の状態に戻る。 */
+interface PageEdit {
+  order: number[];
+  rotations: RotationMap;
+}
+
+const NO_EDIT: PageEdit = { order: [], rotations: {} };
+
 export function PdfPagesTool() {
   const [file, setFile] = useToolState<File | null>('pages.file', null);
   const [pages, setPages] = useToolState<PageThumbnail[]>('pages.thumbs', []);
-  const [order, setOrder] = useToolState<number[]>('pages.order', []);
-  const [rotations, setRotations] = useToolState<RotationMap>('pages.rotations', {});
+  const [history, setHistory] = useToolState<PageEdit[]>('pages.history', []);
+  const { order, rotations } = history[history.length - 1] ?? NO_EDIT;
   const [selectRangeInput, setSelectRangeInput] = useState('');
   const [loadingThumbs, setLoadingThumbs] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,8 +61,7 @@ export function PdfPagesTool() {
     setFile(f);
     setError('');
     setPages([]);
-    setOrder([]);
-    setRotations({});
+    setHistory([]);
     setSelectRangeInput('');
     setLoadingThumbs(true);
     const token = request.begin();
@@ -65,7 +72,7 @@ export function PdfPagesTool() {
       // 誤った文書にページ順・削除・回転が適用される。
       if (!request.isCurrent(token)) return;
       setPages(thumbs);
-      setOrder(thumbs.map((p) => p.pageNumber));
+      setHistory([{ order: thumbs.map((p) => p.pageNumber), rotations: {} }]);
     } catch (e) {
       if (!request.isCurrent(token)) return;
       setError(e instanceof Error ? e.message : PDF_LOAD_ERROR);
@@ -75,24 +82,30 @@ export function PdfPagesTool() {
     }
   };
 
+  const edit = (change: Partial<PageEdit>) => {
+    setError('');
+    setHistory((prev) => [...prev, { order, rotations, ...change }]);
+  };
+
+  const undo = () => {
+    setError('');
+    setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
+  };
+
   const rotatePage = (pageNumber: number, delta: number) => {
-    setRotations((prev) => ({
-      ...prev,
-      [pageNumber]: rotateBy((prev[pageNumber] ?? 0) as Rotation, delta),
-    }));
+    const angle = rotateBy((rotations[pageNumber] ?? 0) as Rotation, delta);
+    edit({ rotations: { ...rotations, [pageNumber]: angle } });
   };
 
   const applyRangeSelection = () => {
     if (!selectRangeResult || 'error' in selectRangeResult) return;
-    setOrder((o) => applySelection(o, selectRangeResult.pages));
+    const next = applySelection(order, selectRangeResult.pages);
+    // 1ページも減らないときは積まない（「1つ戻す」を押しても何も変わらなくなるため）
+    if (next.length < order.length) edit({ order: next });
     setSelectRangeInput('');
   };
 
-  const restoreAllPages = () => {
-    setOrder(initialOrder(pages.length));
-    setRotations({});
-    setError('');
-  };
+  const restoreAllPages = () => edit({ order: initialOrder(pages.length), rotations: {} });
 
   const runExport = async (mode: 'single' | 'split') => {
     if (!file) return;
@@ -159,8 +172,24 @@ export function PdfPagesTool() {
         </div>
       )}
 
+      {pages.length > 0 && (
+        <div className="page-controls">
+          <span role="status">
+            {order.length} / {pages.length} ページ
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={undo}
+            disabled={history.length <= 1}
+          >
+            1つ戻す
+          </button>
+        </div>
+      )}
+
       {order.length > 0 && (
-        <div className="thumb-grid">
+        <div className="thumb-grid is-pages">
           {order.map((pageNumber, index) => (
             <div className="thumb" key={pageNumber}>
               <div className="thumb-img-wrap">
@@ -177,28 +206,30 @@ export function PdfPagesTool() {
               </div>
               <div className="thumb-actions">
                 <button type="button" aria-label="左に90度回転" onClick={() => rotatePage(pageNumber, -90)}>
-                  ↺
+                  <Icon name="rotate-left" size={14} />
                 </button>
                 <button type="button" aria-label="右に90度回転" onClick={() => rotatePage(pageNumber, 90)}>
-                  ↻
+                  <Icon name="rotate-right" size={14} />
                 </button>
                 <button
                   type="button"
                   aria-label="前へ移動"
-                  onClick={() => setOrder((o) => movePage(o, index, -1))}
+                  onClick={() => edit({ order: movePage(order, index, -1) })}
                   disabled={index === 0}
                 >
-                  ←
+                  <Icon name="arrow-left" size={14} />
                 </button>
                 <button
                   type="button"
                   aria-label="後ろへ移動"
-                  onClick={() => setOrder((o) => movePage(o, index, 1))}
+                  onClick={() => edit({ order: movePage(order, index, 1) })}
                   disabled={index === order.length - 1}
                 >
-                  →
+                  <Icon name="arrow-right" size={14} />
                 </button>
-                <button type="button" onClick={() => setOrder((o) => removeAt(o, index))}>
+              </div>
+              <div className="thumb-actions is-delete">
+                <button type="button" onClick={() => edit({ order: removeAt(order, index) })}>
                   削除
                 </button>
               </div>

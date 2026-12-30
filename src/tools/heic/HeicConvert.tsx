@@ -159,15 +159,8 @@ export function HeicConvert() {
               ? `${files.length} ファイル選択中`
               : undefined
         }
+        onClear={clearFiles}
       />
-
-      {files.length > 0 && (
-        <div className="btn-row">
-          <button type="button" className="btn-delete" onClick={clearFiles}>
-            <Icon name="trash" size={14} /> 選択したファイルを削除
-          </button>
-        </div>
-      )}
 
       <h3 className="section-label" style={{ marginTop: 22 }}>
         出力フォーマット
@@ -211,7 +204,7 @@ export function HeicConvert() {
       {file && (
         <>
           <div className="btn-row">
-            <button type="button" className="btn" onClick={handleConvertSingle} disabled={busy}>
+            <button type="button" className={outBlob ? 'btn btn-secondary' : 'btn'} onClick={handleConvertSingle} disabled={busy}>
               変換する
             </button>
           </div>

@@ -347,7 +347,7 @@ export function ZipImagesTool() {
                 aria-expanded={epubOpen}
                 onClick={() => setEpubOpen((open) => !open)}
               >
-                EPUB をダウンロード
+                {epubOpen ? 'EPUB の設定を閉じる' : 'EPUB をダウンロード'}
               </button>
               {building && <Loading label="ZIP を作成中…" />}
               {plan.renumbered && (
