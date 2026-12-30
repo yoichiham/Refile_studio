@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '../../app/session';
 import { downloadBlob } from '../../lib/download';
 import { makeZip, readBack } from './testZip';
@@ -290,6 +290,104 @@ describe('サムネイル', () => {
     expect(cards()).toEqual(MOVED_2_AFTER_4);
     await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(5));
     expect(calls).toBe(3 + 3); // 作成済みの2枚は作り直さず、残り3枚だけ
+  });
+});
+
+describe('表示サイズ', () => {
+  const grid = () => screen.getByRole('list');
+  const sizeButton = (name: string) =>
+    within(screen.getByRole('group', { name: '画像の表示サイズ' })).getByRole('button', { name });
+
+  it('最初は中で、大・小に切り替えられる', async () => {
+    await openTool();
+    expect(sizeButton('中')).toHaveAttribute('aria-pressed', 'true');
+    expect(grid()).toHaveClass('is-medium');
+
+    fireEvent.click(sizeButton('大'));
+    expect(sizeButton('大')).toHaveAttribute('aria-pressed', 'true');
+    expect(sizeButton('中')).toHaveAttribute('aria-pressed', 'false');
+    expect(grid()).toHaveClass('is-large');
+    expect(grid()).not.toHaveClass('is-medium');
+
+    fireEvent.click(sizeButton('小'));
+    expect(grid()).toHaveClass('is-small');
+  });
+
+  it('切り替えても並び・強調・メッセージはそのままで、サムネイルを作り直さない', async () => {
+    await openTool();
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(5));
+    await move('2', '4');
+    vi.mocked(createThumbnail).mockClear();
+
+    fireEvent.click(sizeButton('大'));
+    expect(cards()).toEqual(MOVED_2_AFTER_4);
+    expect(screen.getAllByRole('listitem')[3]).toHaveClass('is-moved');
+    expect(screen.getByRole('status')).toHaveTextContent('2 を 4 の後ろへ移動しました');
+    expect(createThumbnail).not.toHaveBeenCalled();
+  });
+
+  it('ツールを離れて戻っても選んだサイズのまま', async () => {
+    const app = (visible: boolean) => (
+      <SessionProvider>{visible && <ZipImagesTool />}</SessionProvider>
+    );
+    const { rerender } = render(app(true));
+    drop(await zipFile(FIVE));
+    await waitFor(() => expect(cards()).toHaveLength(5));
+    fireEvent.click(sizeButton('大'));
+
+    rerender(app(false));
+    rerender(app(true));
+    expect(grid()).toHaveClass('is-large');
+  });
+
+  describe('見ていた場所を保つ', () => {
+    const top = (index: number) =>
+      screen.getAllByRole('listitem')[index].getBoundingClientRect().top;
+    let scrolled = 0;
+
+    // jsdom には配置がないため、中は 2 列×高さ 200、大は 1 列×高さ 400 で並び、
+    // 操作欄が画面の上から 60 までを覆っていることにする
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        if (this.matches('.zip-controls')) return new DOMRect(0, 0, 0, 60);
+        if (!this.matches('.thumb')) return new DOMRect();
+        const index = [...this.parentElement!.children].indexOf(this);
+        const [columns, height] = grid().classList.contains('is-large') ? [1, 400] : [2, 200];
+        return new DOMRect(0, Math.floor(index / columns) * height - scrolled, 0, height);
+      });
+      vi.spyOn(window, 'scrollBy').mockImplementation((_x, y) => {
+        scrolled += y;
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('見えている最初の画像を残し、続けて切り替えてもずれない', async () => {
+      scrolled = 50; // 1 行目は半分以上隠れ、2 行目の先頭（3 枚目）が基準になる
+      await openTool();
+      expect(top(2)).toBe(150);
+      for (const size of ['大', '中', '大', '中']) {
+        fireEvent.click(sizeButton(size));
+        expect(top(2)).toBe(150);
+      }
+    });
+
+    it('動かした画像が見えていれば、それを残す', async () => {
+      scrolled = 50;
+      await openTool();
+      await move('2', '4');
+      fireEvent.click(sizeButton('大'));
+      expect(top(3)).toBe(150);
+    });
+
+    it('上が操作欄に隠れていた画像は、隠れない位置まで下げる', async () => {
+      scrolled = 30;
+      await openTool();
+      expect(top(0)).toBe(-30);
+      fireEvent.click(sizeButton('大'));
+      expect(top(0)).toBe(60);
+    });
   });
 });
 

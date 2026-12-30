@@ -1,12 +1,16 @@
 import { type DragEvent, memo, useMemo, useState } from 'react';
 import { type MoveSide, type ZipImage, dropSide } from './logic';
 
+/** 表示サイズ。実際の大きさは styles.css の .thumb-grid.is-* で決める。 */
+export type ThumbSize = 'small' | 'medium' | 'large';
+
 export interface ThumbGridProps {
   images: readonly ZipImage[];
   order: readonly string[];
   names: ReadonlyMap<string, string>;
   thumbs: ReadonlyMap<string, string | null>;
   highlighted: ReadonlySet<string>;
+  size: ThumbSize;
   onMove: (path: string, target: string, side: MoveSide) => void;
 }
 
@@ -83,7 +87,15 @@ function cardAt(e: DragEvent): HTMLElement | null {
 }
 
 /** 並び順どおりのサムネイル一覧。カードをドラッグして並び替えられる。 */
-export function ThumbGrid({ images, order, names, thumbs, highlighted, onMove }: ThumbGridProps) {
+export function ThumbGrid({
+  images,
+  order,
+  names,
+  thumbs,
+  highlighted,
+  size,
+  onMove,
+}: ThumbGridProps) {
   // カードのドラッグ中だけ値が入る。外から来たファイルのドラッグでは null のまま
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<{ path: string; side: MoveSide } | null>(null);
@@ -128,7 +140,7 @@ export function ThumbGrid({ images, order, names, thumbs, highlighted, onMove }:
 
   return (
     <ol
-      className="thumb-grid"
+      className={`thumb-grid is-${size}`}
       onDragStart={handleDragStart}
       onDragEnter={handleDragOver}
       onDragOver={handleDragOver}

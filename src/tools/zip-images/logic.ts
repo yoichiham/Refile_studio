@@ -170,6 +170,25 @@ export function dropSide(clientX: number, rect: { left: number; width: number })
   return clientX < rect.left + rect.width / 2 ? 'before' : 'after';
 }
 
+/**
+ * 表示サイズを変えたあとも画面の同じ位置に残すカードを選ぶ（なければ -1）。
+ * preferred の番号を先頭から見て、見えていればそれを、なければ見えている最初のカードを選ぶ。
+ * viewTop〜viewBottom に中央が入っていれば「見えている」とみなす。
+ */
+export function pickAnchor(
+  cards: readonly { top: number; bottom: number }[],
+  preferred: readonly number[],
+  viewTop: number,
+  viewBottom: number,
+): number {
+  const isVisible = (card: { top: number; bottom: number } | undefined) => {
+    if (!card) return false;
+    const center = (card.top + card.bottom) / 2;
+    return center > viewTop && center < viewBottom;
+  };
+  return preferred.find((index) => isVisible(cards[index])) ?? cards.findIndex(isVisible);
+}
+
 export function isSameOrder(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((path, i) => path === b[i]);
 }

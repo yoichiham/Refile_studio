@@ -1,4 +1,12 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ErrorMessage } from '../../lib/components/ErrorMessage';
 import { Dropzone } from '../../lib/components/Dropzone';
 import { Loading } from '../../lib/components/Loading';
@@ -16,16 +24,22 @@ import {
   normalizeSeparators,
   outputZipName,
   parseMove,
+  pickAnchor,
   planNames,
   validateZipFile,
 } from './logic';
-import { ThumbGrid } from './ThumbGrid';
+import { ThumbGrid, type ThumbSize } from './ThumbGrid';
 import { useZipThumbnails } from './useZipThumbnails';
 import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
 
 const BUILD_ERROR = 'ZIP の作成に失敗しました';
 const MAX_LISTED_OTHERS = 3;
 const NONE: ReadonlySet<string> = new Set();
+const THUMB_SIZES: readonly { value: ThumbSize; label: string }[] = [
+  { value: 'small', label: '小' },
+  { value: 'medium', label: '中' },
+  { value: 'large', label: '大' },
+];
 
 /** 「150 枚の画像 ・ 画像以外の 1 件はそのまま残します（readme.txt）」 */
 function contentsSummary({ images, others }: ZipContents): string {
@@ -44,6 +58,7 @@ export function ZipImagesTool() {
     'zipImages.history',
     [],
   );
+  const [thumbSize, setThumbSize] = useToolState<ThumbSize>('zipImages.thumbSize', 'medium');
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   const [side, setSide] = useState<MoveSide>('after');
@@ -55,6 +70,9 @@ export function ZipImagesTool() {
   // 番号で動かすたびに増やし、動いた画像までスクロールさせる
   const [scrollRequest, setScrollRequest] = useState(0);
   const gridRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  // 表示サイズを変えても同じ位置に残すカードと、その画面上の位置
+  const anchorRef = useRef<{ card: Element; top: number } | null>(null);
   const { begin, isCurrent, invalidate } = useLatestRequest();
   const thumbs = useZipThumbnails(session);
 
@@ -67,6 +85,28 @@ export function ZipImagesTool() {
     // jsdom には scrollIntoView がない
     moved?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [scrollRequest]);
+
+  // 列数と高さが変わると見ていた場所を見失うため、同じカードを元の位置に戻す
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (anchor) window.scrollBy(0, anchor.card.getBoundingClientRect().top - anchor.top);
+  }, [thumbSize]);
+
+  const changeThumbSize = (size: ThumbSize) => {
+    if (size === thumbSize) return;
+    const viewTop = Math.max(0, controlsRef.current?.getBoundingClientRect().bottom ?? 0);
+    const cards = [...(gridRef.current?.querySelectorAll('.thumb') ?? [])];
+    const rects = cards.map((card) => card.getBoundingClientRect());
+    // 前回と同じカードを優先する。毎回選び直すと、切り替えるたびに少しずつずれるため
+    const preferred = [
+      ...cards.flatMap((card, i) => (card.classList.contains('is-moved') ? [i] : [])),
+      ...(anchorRef.current ? [cards.indexOf(anchorRef.current.card)] : []),
+    ];
+    const index = pickAnchor(rects, preferred, viewTop, window.innerHeight);
+    anchorRef.current =
+      index === -1 ? null : { card: cards[index], top: Math.max(rects[index].top, viewTop) };
+    setThumbSize(size);
+  };
 
   const order = history[history.length - 1];
   const plan = useMemo(
@@ -194,7 +234,7 @@ export function ZipImagesTool() {
               : 'ファイル名に番号がないため、ドラッグか ←→ で動かしてください'}
           </p>
           {/* 100 枚を超えると縦に長くなるため、操作と結果の表示は常に見える位置に固定する */}
-          <div className="zip-controls">
+          <div className="zip-controls" ref={controlsRef}>
             <form className="move-form" onSubmit={handleSubmit}>
               <input
                 type="text"
@@ -227,7 +267,21 @@ export function ZipImagesTool() {
               <button type="submit" className="btn" disabled={!source.trim() || !target.trim()}>
                 移動
               </button>
-              <span className="move-form-history">
+              <span className="move-form-end">
+                <span className="segmented" role="group" aria-label="画像の表示サイズ">
+                  <span className="move-form-label">表示</span>
+                  {THUMB_SIZES.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`seg${thumbSize === value ? ' is-active' : ''}`}
+                      aria-pressed={thumbSize === value}
+                      onClick={() => changeThumbSize(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -262,6 +316,7 @@ export function ZipImagesTool() {
               names={plan.names}
               thumbs={thumbs}
               highlighted={highlighted}
+              size={thumbSize}
               onMove={handleCardMove}
             />
           </div>
