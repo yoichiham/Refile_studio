@@ -1409,9 +1409,21 @@ input[type='range'] {
   border-top: 1px solid var(--border);
 }
 
+.zip-footer .btn-row,
 .zip-footer .field-note,
 .zip-footer .loading {
   margin: 0;
+}
+
+.epub-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.field-note.is-warn {
+  color: var(--warn);
 }
 
 /* 画面が小さいと、固定した操作欄が縦に伸びて画像を隠すため、余裕があるときだけ固定する */
@@ -1429,6 +1441,153 @@ input[type='range'] {
   .zip-footer {
     bottom: 0;
   }
+}
+
+/* EPUB の設定（ZIP → EPUB 変換と ZIP 画像並び替えで共用） */
+.epub-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+
+.epub-settings .segmented {
+  margin: 0;
+}
+
+.epub-settings .seg:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ZIP → EPUB 変換：1件分の行。結果や理由は2行目に出す */
+.file-list .volume {
+  flex-wrap: wrap;
+}
+
+.volume .file-name {
+  min-width: 120px;
+}
+
+.volume-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 2 1 240px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.volume-title input {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.volume-detail {
+  flex-basis: 100%;
+  padding-left: 26px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.batch-status.is-error ~ .volume-detail {
+  color: var(--danger);
+}
+
+.volume .volume-detail.is-warn {
+  color: var(--warn);
+}
+
+/* 余白の切り取りを確認する小窓 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal {
+  width: min(960px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px 24px 24px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow-md);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+  word-break: break-all;
+}
+
+.modal-head .btn {
+  flex-shrink: 0;
+}
+
+.trim-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.trim-pages figure {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trim-pages figcaption {
+  margin-top: 6px;
+  word-break: break-all;
+}
+
+/* 残す範囲の外側を影で暗くする */
+.trim-image {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+}
+
+.trim-image img {
+  display: block;
+  width: 100%;
+}
+
+.trim-keep {
+  position: absolute;
+  outline: 2px solid var(--danger);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
 }
 
 /* 「100 を 119 の後ろへ」を1行の文として読めるように並べる */

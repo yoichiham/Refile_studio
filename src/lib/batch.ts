@@ -10,8 +10,8 @@ export interface BatchFailure {
   message: string;
 }
 
-export interface BatchOutcome {
-  results: BatchItemResult[];
+export interface BatchOutcome<R = BatchItemResult> {
+  results: R[];
   failures: BatchFailure[];
   cancelled: boolean;
 }
@@ -27,13 +27,13 @@ export interface RunBatchOptions<T> {
  * デコード済みビットマップが同時にメモリへ乗り実機で落ちるため）。
  * 1件の失敗で全体を止めず、成功分だけ results に積み上げて続行する。
  */
-export async function runBatch<T extends { name: string }>(
+export async function runBatch<T extends { name: string }, R = BatchItemResult>(
   files: readonly T[],
-  convert: (file: T, index: number) => Promise<BatchItemResult>,
+  convert: (file: T, index: number) => Promise<R>,
   options: RunBatchOptions<T> = {},
-): Promise<BatchOutcome> {
+): Promise<BatchOutcome<R>> {
   const { onProgress, onStatus, signal } = options;
-  const results: BatchItemResult[] = [];
+  const results: R[] = [];
   const failures: BatchFailure[] = [];
 
   for (let i = 0; i < files.length; i++) {

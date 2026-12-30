@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '../../app/session';
 import { downloadBlob } from '../../lib/download';
+import { inspectImage, prepareImage } from '../../lib/epub/image';
 import { makeZip, readBack } from './testZip';
 import { createThumbnail } from './thumbnail';
 import { type LoadedZip, openZip } from './zip';
@@ -14,6 +15,8 @@ vi.mock('../../lib/download', async (original) => ({
 }));
 // jsdom は画像を描画できないため、縮小処理だけ差し替える
 vi.mock('./thumbnail', () => ({ createThumbnail: vi.fn() }));
+// 1バイト目が 0 の画像は壊れているものとして扱う
+vi.mock('../../lib/epub/image', () => ({ prepareImage: vi.fn(), inspectImage: vi.fn() }));
 vi.mock('./zip', async (original) => {
   const actual = await original<typeof import('./zip')>();
   return { ...actual, openZip: vi.fn(actual.openZip) };
@@ -76,6 +79,13 @@ const MOVED_2_AFTER_4 = [
 beforeEach(() => {
   vi.mocked(downloadBlob).mockClear();
   vi.mocked(createThumbnail).mockReset().mockResolvedValue('data:image/jpeg;base64,AA==');
+  vi.mocked(prepareImage)
+    .mockReset()
+    .mockImplementation(async (image) => {
+      const bytes = new Uint8Array(await image.arrayBuffer());
+      if (bytes[0] === 0) throw new Error('画像を読み込めませんでした');
+      return { width: 1000, height: 1500, type: 'jpeg', bytes };
+    });
 });
 
 describe('ZipImagesTool', () => {
@@ -433,5 +443,111 @@ describe('ドラッグと強調表示', () => {
     expect(highlighted()).toEqual([2, 3]);
     fireEvent.click(button('1つ戻す'));
     expect(highlighted()).toEqual([]);
+  });
+});
+
+describe('EPUB の書き出し', () => {
+  const openPanel = () => fireEvent.click(button('EPUB をダウンロード'));
+  const save = async () => {
+    fireEvent.click(button('EPUB を保存'));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalled());
+    const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
+    const { out, zip } = await readBack(blob);
+    return { name, out, opf: await zip.file('OEBPS/package.opf')!.async('string') };
+  };
+
+  it('並びを変えていなくても書き出せる', async () => {
+    await openTool();
+    expect(button('ZIP をダウンロード')).toBeDisabled();
+    expect(screen.queryByLabelText('タイトル')).toBeNull();
+    openPanel();
+    expect(screen.getByLabelText('タイトル')).toHaveValue('sample');
+    const { name, opf } = await save();
+    expect(name).toBe('sample.epub');
+    expect(opf).toContain('<dc:title>sample</dc:title>');
+    expect(opf).toContain('page-progression-direction="rtl"');
+  });
+
+  it('並び替えた順と設定を反映する', async () => {
+    await openTool();
+    await move('2', '4');
+    openPanel();
+    fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: 'まんが' } });
+    fireEvent.click(button('左開き'));
+    const { out, opf } = await save();
+    expect([1, 2, 3, 4, 5].map((n) => out[`OEBPS/images/p000${n}.jpg`][0])).toEqual([
+      1, 3, 4, 2, 5,
+    ]);
+    expect(opf).toContain('<dc:title>まんが</dc:title>');
+    expect(opf).toContain('page-progression-direction="ltr"');
+  });
+
+  it('「余白を切り落とす」を反映する', async () => {
+    const margins = { left: 100, top: 100, right: 100, bottom: 100 };
+    vi.mocked(inspectImage).mockReset().mockResolvedValue({ width: 1000, height: 1500, margins });
+    await openTool();
+    openPanel();
+    fireEvent.click(screen.getByLabelText('余白を切り落とす'));
+    await save();
+    expect(vi.mocked(prepareImage).mock.calls.map(([, trim]) => trim)).toEqual([
+      undefined,
+      ...Array(4).fill(margins),
+    ]);
+  });
+
+  it('今の並び順で切り取りを確認できる', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:page');
+    URL.revokeObjectURL = vi.fn();
+    const margins = { left: 100, top: 100, right: 100, bottom: 100 };
+    vi.mocked(inspectImage).mockReset().mockResolvedValue({ width: 1000, height: 1500, margins });
+    await openTool();
+    await move('1', '5');
+    openPanel();
+    expect(screen.queryByRole('button', { name: '切り取りを確認' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('余白を切り落とす'));
+    fireEvent.click(button('切り取りを確認'));
+    const dialog = await screen.findByRole('dialog', { name: '切り取りの確認：sample.zip' });
+    // 2枚目が先頭（表紙）になったので、3枚目から示す
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole('figure')
+          .map((f) => f.textContent),
+      ).toEqual(['003.jpg', '004.jpg', '005.jpg', '001.jpg']),
+    );
+  });
+
+  it('EPUB に入らないファイルを、書き出す前に示す', async () => {
+    const files = { ...FIVE, 'cover.avif': [9] };
+    render(
+      <SessionProvider>
+        <ZipImagesTool />
+      </SessionProvider>,
+    );
+    drop(await zipFile(files));
+    await waitFor(() => expect(cards()).toHaveLength(5));
+    openPanel();
+    expect(
+      screen.getByText('EPUB に入らないファイルが 1 件あります（cover.avif）'),
+    ).toBeInTheDocument();
+  });
+
+  it('読めない画像があれば、理由を示して保存しない', async () => {
+    await openTool({ ...FIVE, '006.jpg': [0] });
+    openPanel();
+    fireEvent.click(button('EPUB を保存'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '006.jpg を読み込めないため、EPUB を作成できませんでした',
+    );
+    expect(downloadBlob).not.toHaveBeenCalled();
+  });
+
+  it('別の ZIP を開くとタイトルが変わる', async () => {
+    await openTool();
+    openPanel();
+    fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: 'まんが' } });
+    drop(await zipFile({ '001.jpg': [1] }, '2巻.zip'));
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    expect(screen.getByLabelText('タイトル')).toHaveValue('2巻');
   });
 });

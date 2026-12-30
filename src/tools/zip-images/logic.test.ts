@@ -11,6 +11,8 @@ import {
   pickAnchor,
   planNames,
   validateZipFile,
+  listFiles,
+  titleFromZipName,
 } from './logic';
 
 const ok = (r: ZipContents | { error: string }) => {
@@ -246,5 +248,19 @@ describe('pickAnchor', () => {
   it('どれも見えていなければ -1', () => {
     expect(pickAnchor([card(900), card(1100)], [0], 60, 800)).toBe(-1);
     expect(pickAnchor([], [], 60, 800)).toBe(-1);
+  });
+});
+
+describe('listFiles', () => {
+  it('3件までは名前を並べ、残りは件数にする', () => {
+    expect(listFiles(['a.txt', 'dir\\b.txt'])).toBe('a.txt、dir/b.txt');
+    expect(listFiles(['a', 'b', 'c', 'd', 'e'])).toBe('a、b、c ほか2件');
+  });
+});
+
+describe('titleFromZipName', () => {
+  it('拡張子を除き、空になるなら元の名前を使う', () => {
+    expect(titleFromZipName('まんが 1.5巻.ZIP')).toBe('まんが 1.5巻');
+    expect(titleFromZipName('.zip')).toBe('.zip');
   });
 });

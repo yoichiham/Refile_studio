@@ -20,20 +20,21 @@ import {
   type MoveSide,
   type ZipContents,
   isSameOrder,
+  listFiles,
   moveItems,
-  normalizeSeparators,
   outputZipName,
   parseMove,
   pickAnchor,
   planNames,
+  titleFromZipName,
   validateZipFile,
 } from './logic';
+import { EpubExport } from './EpubExport';
 import { ThumbGrid, type ThumbSize } from './ThumbGrid';
 import { useZipThumbnails } from './useZipThumbnails';
 import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
 
 const BUILD_ERROR = 'ZIP の作成に失敗しました';
-const MAX_LISTED_OTHERS = 3;
 const NONE: ReadonlySet<string> = new Set();
 const THUMB_SIZES: readonly { value: ThumbSize; label: string }[] = [
   { value: 'small', label: '小' },
@@ -45,9 +46,7 @@ const THUMB_SIZES: readonly { value: ThumbSize; label: string }[] = [
 function contentsSummary({ images, others }: ZipContents): string {
   const count = `${images.length} 枚の画像`;
   if (others.length === 0) return count;
-  const listed = others.slice(0, MAX_LISTED_OTHERS).map(normalizeSeparators).join('、');
-  const rest = others.length - MAX_LISTED_OTHERS;
-  return `${count} ・ 画像以外の ${others.length} 件はそのまま残します（${listed}${rest > 0 ? ` ほか${rest}件` : ''}）`;
+  return `${count} ・ 画像以外の ${others.length} 件はそのまま残します（${listFiles(others)}）`;
 }
 
 /** ZIP 内の連番画像を並び替え、名前を付け直して書き出すツール（SPEC §6.8）。 */
@@ -59,6 +58,8 @@ export function ZipImagesTool() {
     [],
   );
   const [thumbSize, setThumbSize] = useToolState<ThumbSize>('zipImages.thumbSize', 'medium');
+  const [epubTitle, setEpubTitle] = useToolState('zipImages.epubTitle', '');
+  const [epubOpen, setEpubOpen] = useState(false);
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   const [side, setSide] = useState<MoveSide>('after');
@@ -127,6 +128,7 @@ export function ZipImagesTool() {
       if (!isCurrent(token)) return;
       setSession({ fileName: file.name, zip, thumbs: new Map() });
       setHistory([zip.images.map((image) => image.path)]);
+      setEpubTitle(titleFromZipName(file.name));
       setSource('');
       setTarget('');
       setStatus('');
@@ -321,21 +323,39 @@ export function ZipImagesTool() {
             />
           </div>
 
-          <div className="btn-row zip-footer">
-            <button
-              type="button"
-              className="btn"
-              onClick={handleDownload}
-              disabled={unchanged || building}
-            >
-              ZIP をダウンロード
-            </button>
-            {building && <Loading label="ZIP を作成中…" />}
-            {plan.renumbered && (
-              <span className="field-note">
-                同じ名前の画像があるため、全体を 001 からの連番に振り直します
-              </span>
+          <div className="zip-footer">
+            {epubOpen && (
+              <EpubExport
+                session={session}
+                order={order}
+                title={epubTitle}
+                onTitleChange={setEpubTitle}
+              />
             )}
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn"
+                onClick={handleDownload}
+                disabled={unchanged || building}
+              >
+                ZIP をダウンロード
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-expanded={epubOpen}
+                onClick={() => setEpubOpen((open) => !open)}
+              >
+                EPUB をダウンロード
+              </button>
+              {building && <Loading label="ZIP を作成中…" />}
+              {plan.renumbered && (
+                <span className="field-note">
+                  同じ名前の画像があるため、全体を 001 からの連番に振り直します
+                </span>
+              )}
+            </div>
           </div>
         </>
       ) : (

@@ -14,6 +14,7 @@ export type IconName =
   | 'audio'
   | 'heic'
   | 'zip-images'
+  | 'zip-to-epub'
   | 'download'
   | 'copy'
   | 'trash'
@@ -171,6 +172,13 @@ export function Icon({ name, size = 18, ...rest }: IconProps) {
           <polyline points="7 14 9 12 11 14" />
           <path d="M15 12v5" />
           <polyline points="13 15 15 17 17 15" />
+        </svg>
+      );
+    case 'zip-to-epub':
+      return (
+        <svg {...common}>
+          <path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2z" />
+          <path d="M12 6v14" />
         </svg>
       );
     case 'sun':
