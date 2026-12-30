@@ -12,6 +12,8 @@ export interface EpubOptions {
   direction: ReadingDirection;
   /** 見開きの組み合わせを1ページずらす */
   shifted: boolean;
+  /** 余白を切り落とす */
+  trim: boolean;
 }
 
 export interface EpubPage {
@@ -103,13 +105,13 @@ export const CONTAINER_XML = `<?xml version="1.0" encoding="UTF-8"?>
 /** 書誌情報とページ順。name 形式の meta は Kindle 向けで、他のアプリでは無視される。 */
 export function buildOpf(
   pages: readonly EpubPage[],
-  options: EpubOptions,
+  spreads: readonly PageSpread[],
+  options: Pick<EpubOptions, 'title' | 'direction'>,
   book: { uuid: string; modified: string },
 ): string {
-  const { title, direction, shifted } = options;
+  const { title, direction } = options;
   // 表紙だけ大きさの違う本が多いため、本編の寸法を代表にする
   const body = pages[1] ?? pages[0];
-  const spreads = assignSpreads(pages, direction, shifted);
 
   const manifest = pages.map(({ type }, index) => {
     const number = pageNumber(index);

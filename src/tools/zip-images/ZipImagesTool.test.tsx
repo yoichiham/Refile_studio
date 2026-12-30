@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '../../app/session';
 import { downloadBlob } from '../../lib/download';
-import { prepareImage } from '../../lib/epub/image';
+import { inspectImage, prepareImage } from '../../lib/epub/image';
 import { makeZip, readBack } from './testZip';
 import { createThumbnail } from './thumbnail';
 import { type LoadedZip, openZip } from './zip';
@@ -16,7 +16,7 @@ vi.mock('../../lib/download', async (original) => ({
 // jsdom は画像を描画できないため、縮小処理だけ差し替える
 vi.mock('./thumbnail', () => ({ createThumbnail: vi.fn() }));
 // 1バイト目が 0 の画像は壊れているものとして扱う
-vi.mock('../../lib/epub/image', () => ({ prepareImage: vi.fn() }));
+vi.mock('../../lib/epub/image', () => ({ prepareImage: vi.fn(), inspectImage: vi.fn() }));
 vi.mock('./zip', async (original) => {
   const actual = await original<typeof import('./zip')>();
   return { ...actual, openZip: vi.fn(actual.openZip) };
@@ -480,6 +480,19 @@ describe('EPUB の書き出し', () => {
     ]);
     expect(opf).toContain('<dc:title>まんが</dc:title>');
     expect(opf).toContain('page-progression-direction="ltr"');
+  });
+
+  it('「余白を切り落とす」を反映する', async () => {
+    const margins = { left: 100, top: 100, right: 100, bottom: 100 };
+    vi.mocked(inspectImage).mockReset().mockResolvedValue({ width: 1000, height: 1500, margins });
+    await openTool();
+    openPanel();
+    fireEvent.click(screen.getByLabelText('余白を切り落とす'));
+    await save();
+    expect(vi.mocked(prepareImage).mock.calls.map(([, trim]) => trim)).toEqual([
+      undefined,
+      ...Array(4).fill(margins),
+    ]);
   });
 
   it('EPUB に入らないファイルを、書き出す前に示す', async () => {

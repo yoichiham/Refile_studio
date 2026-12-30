@@ -14,7 +14,7 @@ const tall = { width: 1000, height: 1500 };
 const wide = { width: 2000, height: 1500 };
 
 const page = (size = tall, type: EpubPage['type'] = 'jpeg'): EpubPage => ({ ...size, type });
-const RTL: EpubOptions = { title: '1巻', direction: 'rtl', shifted: false };
+const RTL: EpubOptions = { title: '1巻', direction: 'rtl', shifted: false, trim: false };
 const BOOK = { uuid: '00000000-0000-4000-8000-000000000000', modified: '2026-12-30T01:02:03Z' };
 
 const parse = (xml: string) => {
@@ -22,8 +22,11 @@ const parse = (xml: string) => {
   expect(doc.querySelector('parsererror')).toBeNull();
   return doc;
 };
-const opf = (pages: EpubPage[], options: Partial<EpubOptions> = {}) =>
-  parse(buildOpf(pages, { ...RTL, ...options }, BOOK));
+const opf = (pages: EpubPage[], options: Partial<EpubOptions> = {}) => {
+  const { direction, shifted } = { ...RTL, ...options };
+  const spreads = assignSpreads(pages, direction, shifted);
+  return parse(buildOpf(pages, spreads, { ...RTL, ...options }, BOOK));
+};
 const metaByName = (doc: Document, name: string) =>
   doc.querySelector(`meta[name="${name}"]`)?.getAttribute('content');
 const metaByProperty = (doc: Document, property: string) =>

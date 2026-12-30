@@ -5,5 +5,6 @@ import type { ReadingDirection } from './logic';
 export function useEpubSettings() {
   const [direction, setDirection] = useToolState<ReadingDirection>('epub.direction', 'rtl');
   const [shifted, setShifted] = useToolState('epub.shifted', false);
-  return { direction, setDirection, shifted, setShifted };
+  const [trim, setTrim] = useToolState('epub.trim', false);
+  return { direction, setDirection, shifted, setShifted, trim, setTrim };
 }

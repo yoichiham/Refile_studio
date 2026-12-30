@@ -1,13 +1,13 @@
 import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type EpubSource, buildEpub } from './build';
-import { prepareImage } from './image';
+import { inspectImage, prepareImage } from './image';
 import type { EpubOptions } from './logic';
 
 // jsdom は画像を読み込めない。1バイト目が 0 の画像は壊れているものとして扱う
-vi.mock('./image', () => ({ prepareImage: vi.fn() }));
+vi.mock('./image', () => ({ prepareImage: vi.fn(), inspectImage: vi.fn() }));
 
-const OPTIONS: EpubOptions = { title: '1巻', direction: 'rtl', shifted: false };
+const OPTIONS: EpubOptions = { title: '1巻', direction: 'rtl', shifted: false, trim: false };
 const source = (name: string, bytes: number[]): EpubSource => ({
   name,
   read: () => Promise.resolve(new Blob([new Uint8Array(bytes)])),
@@ -74,9 +74,9 @@ describe('buildEpub', () => {
   it('1枚入れるたびに進み具合を知らせる', async () => {
     const onPage = vi.fn();
     await buildEpub([source('a.jpg', [1]), source('b.jpg', [1])], OPTIONS, onPage);
-    expect(onPage.mock.calls).toEqual([
-      [1, 2],
-      [2, 2],
+    expect(onPage.mock.calls.flat()).toEqual([
+      { phase: 'build', done: 1, total: 2 },
+      { phase: 'build', done: 2, total: 2 },
     ]);
   });
 
@@ -111,5 +111,85 @@ describe('buildEpub', () => {
     // ZIP から取り出せない場合も同じ
     const broken = { name: '012.jpg', read: () => Promise.reject(new Error('Corrupted zip')) };
     await expect(buildEpub([broken], OPTIONS)).rejects.toThrow(message);
+  });
+});
+
+describe('buildEpub（余白を切り落とす）', () => {
+  const TRIM = { ...OPTIONS, trim: true };
+  const none = { left: 0, top: 0, right: 0, bottom: 0 };
+  const sources = [1, 2, 3, 4].map((n) => source(`00${n}.jpg`, [1, n]));
+  const trimsPassed = () => vi.mocked(prepareImage).mock.calls.map(([, trim]) => trim);
+
+  const margins = (...list: ((typeof none & { width?: number }) | null)[]) => {
+    vi.mocked(inspectImage).mockReset();
+    for (const m of list) {
+      const { width = 1000, ...rest } = m ?? {};
+      vi.mocked(inspectImage).mockResolvedValueOnce({
+        width,
+        height: 1500,
+        margins: m && ({ ...none, ...rest } as typeof none),
+      });
+    }
+  };
+
+  it('オフなら調べず、切りもしない', async () => {
+    margins();
+    await buildEpub(sources, OPTIONS);
+    expect(inspectImage).not.toHaveBeenCalled();
+    expect(trimsPassed()).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('表紙・余白のないページ・白紙は切らず、見開きは上下をそろえる', async () => {
+    const wide = { left: 100, top: 100, right: 100, bottom: 100 };
+    const low = { left: 50, top: 60, right: 50, bottom: 150 };
+    margins(wide, wide, low, null);
+    await buildEpub(sources, TRIM);
+    expect(trimsPassed()).toEqual([
+      undefined,
+      { ...wide, top: 60 },
+      { ...low, bottom: 100 },
+      undefined,
+    ]);
+
+    vi.mocked(prepareImage).mockClear();
+    margins(none, none, none, none);
+    await buildEpub(sources, TRIM);
+    expect(trimsPassed()).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('ページの寸法は切ったあと、見開きの割り当ては切る前の寸法で決める', async () => {
+    // 2枚目は 1600×1500 の横長だが、左右を切ると縦長になる
+    margins(none, { left: 200, top: 0, right: 200, bottom: 0, width: 1600 }, none, none);
+    vi.mocked(prepareImage).mockImplementation(async (image, trim) => ({
+      width: trim ? 1200 : 1000,
+      height: 1500,
+      type: 'jpeg',
+      bytes: await bytesOf(image),
+    }));
+    const zip = await JSZip.loadAsync(await bytesOf(await buildEpub(sources, TRIM)));
+    const opf = await zip.file('OEBPS/package.opf')!.async('string');
+    expect(opf).toContain('idref="page-0002" properties="rendition:page-spread-center"');
+    expect(opf).toContain('idref="page-0003" properties="page-spread-right"');
+    expect(opf).toContain('content="1200x1500"');
+    expect(await zip.file('OEBPS/text/p0002.xhtml')!.async('string')).toContain(
+      'width=1200, height=1500',
+    );
+  });
+
+  it('調べる間も進み具合を知らせ、読めない画像では名前を示して失敗する', async () => {
+    margins(none, none);
+    const onPage = vi.fn();
+    await buildEpub(sources.slice(0, 2), TRIM, onPage);
+    expect(onPage.mock.calls.flat()).toEqual([
+      { phase: 'inspect', done: 1, total: 2 },
+      { phase: 'inspect', done: 2, total: 2 },
+      { phase: 'build', done: 1, total: 2 },
+      { phase: 'build', done: 2, total: 2 },
+    ]);
+
+    vi.mocked(inspectImage).mockReset().mockRejectedValue(new Error('画像を読み込めませんでした'));
+    await expect(buildEpub(sources, TRIM)).rejects.toThrow(
+      '001.jpg を読み込めないため、EPUB を作成できませんでした',
+    );
   });
 });

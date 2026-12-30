@@ -10,7 +10,12 @@ import {
   validateBatchCount,
 } from '../../lib/batch';
 import { downloadBlob } from '../../lib/download';
-import { EPUB_BUILD_ERROR, buildEpub } from '../../lib/epub/build';
+import {
+  EPUB_BUILD_ERROR,
+  type EpubProgress,
+  buildEpub,
+  progressLabel,
+} from '../../lib/epub/build';
 import { EpubSettings } from '../../lib/epub/EpubSettings';
 import { useEpubSettings } from '../../lib/epub/useEpubSettings';
 import { partitionFiles, rejectionMessage } from '../../lib/fileIntake';
@@ -45,12 +50,10 @@ interface Volume {
   skipped: readonly string[];
 }
 
-type PageProgress = { done: number; total: number };
-
 interface Run {
   controller: AbortController;
   /** ページ単位の進み具合の知らせ先。更新が多いため、セッションには値でなく宛先だけを置く */
-  listener: { current: ((progress: PageProgress) => void) | null };
+  listener: { current: ((progress: EpubProgress | null) => void) | null };
 }
 
 /** 画像の入った ZIP を、固定レイアウトの EPUB に変換するツール（SPEC §6.9）。 */
@@ -58,9 +61,9 @@ export function ZipToEpubTool() {
   // 変換中にツールを離れても続きが見えるよう、状態はセッションに置く
   const [volumes, setVolumes] = useToolState<readonly Volume[]>('zipToEpub.volumes', []);
   const [run, setRun] = useToolState<Run | null>('zipToEpub.run', null);
-  const { direction, shifted } = useEpubSettings();
+  const { direction, shifted, trim } = useEpubSettings();
   const [error, setError] = useState('');
-  const [pages, setPages] = useState<PageProgress | null>(null);
+  const [pages, setPages] = useState<EpubProgress | null>(null);
   const [stopping, setStopping] = useState(run?.controller.signal.aborted ?? false);
 
   useEffect(() => {
@@ -117,10 +120,8 @@ export function ZipToEpubTool() {
           zip,
           zip.images.map((image) => image.path),
         );
-        const options = { title: title.trim() || titleFromZipName(name), direction, shifted };
-        const epub = await buildEpub(sources, options, (done, total) =>
-          listener.current?.({ done, total }),
-        );
+        const options = { title: title.trim() || titleFromZipName(name), direction, shifted, trim };
+        const epub = await buildEpub(sources, options, (progress) => listener.current?.(progress));
         // できた巻から保存して手放す。まとめて持つと、合計容量によってはメモリが足りなくなるため
         downloadBlob(epub, uniqueName(taken, withExtension(name, 'epub')));
         updateVolume(id, {
@@ -135,7 +136,7 @@ export function ZipToEpubTool() {
     await runBatch(volumes, convert, {
       signal: controller.signal,
       onStatus: (index, status) => {
-        if (status === 'running') listener.current?.({ done: 0, total: 0 });
+        if (status === 'running') listener.current?.(null);
         updateVolume(volumes[index].id, { status });
       },
     });
@@ -264,7 +265,7 @@ export function ZipToEpubTool() {
             <ProgressBar
               done={finished}
               total={volumes.length}
-              label={`変換中… ${finished} / ${volumes.length} 件（${current.name}${pages && pages.total > 0 ? ` ・ ${pages.done} / ${pages.total} ページ` : ''}）`}
+              label={`変換中… ${finished} / ${volumes.length} 件（${current.name}${pages ? ` ・ ${progressLabel(pages)}` : ''}）`}
             />
           )}
         </>

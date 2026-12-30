@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ErrorMessage } from '../../lib/components/ErrorMessage';
 import { Loading } from '../../lib/components/Loading';
 import { downloadBlob } from '../../lib/download';
-import { EPUB_BUILD_ERROR, buildEpub } from '../../lib/epub/build';
+import {
+  EPUB_BUILD_ERROR,
+  type EpubProgress,
+  buildEpub,
+  progressLabel,
+} from '../../lib/epub/build';
 import { EpubSettings } from '../../lib/epub/EpubSettings';
 import { useEpubSettings } from '../../lib/epub/useEpubSettings';
 import { withExtension } from '../../lib/filename';
@@ -19,8 +24,8 @@ interface EpubExportProps {
 
 /** 今の並び順で EPUB を書き出す設定欄。 */
 export function EpubExport({ session, order, title, onTitleChange }: EpubExportProps) {
-  const { direction, shifted } = useEpubSettings();
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const { direction, shifted, trim } = useEpubSettings();
+  const [progress, setProgress] = useState<EpubProgress | null>(null);
   const [error, setError] = useState('');
   const sessionRef = useRef(session);
   const { fileName, zip } = session;
@@ -32,12 +37,15 @@ export function EpubExport({ session, order, title, onTitleChange }: EpubExportP
 
   const handleSave = async () => {
     setError('');
-    setProgress({ done: 0, total: order.length });
+    setProgress({ phase: trim ? 'inspect' : 'build', done: 0, total: order.length });
     try {
-      const options = { title: title.trim() || titleFromZipName(fileName), direction, shifted };
-      const epub = await buildEpub(epubSources(zip, order), options, (done, total) =>
-        setProgress({ done, total }),
-      );
+      const options = {
+        title: title.trim() || titleFromZipName(fileName),
+        direction,
+        shifted,
+        trim,
+      };
+      const epub = await buildEpub(epubSources(zip, order), options, setProgress);
       downloadBlob(epub, withExtension(fileName, 'epub'));
     } catch (e) {
       const message = e instanceof Error ? e.message : EPUB_BUILD_ERROR;
@@ -72,7 +80,7 @@ export function EpubExport({ session, order, title, onTitleChange }: EpubExportP
           {`EPUB に入らないファイルが ${zip.others.length} 件あります（${listFiles(zip.others)}）`}
         </p>
       )}
-      {progress && <Loading label={`EPUB を作成中… ${progress.done} / ${progress.total} ページ`} />}
+      {progress && <Loading label={`EPUB を作成中… ${progressLabel(progress)}`} />}
       <ErrorMessage>{error || undefined}</ErrorMessage>
     </div>
   );

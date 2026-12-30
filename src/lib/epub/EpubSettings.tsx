@@ -8,7 +8,7 @@ const DIRECTIONS: readonly { value: ReadingDirection; label: string }[] = [
 
 /** 綴じ方向などの設定欄（両方の画面で使う）。 */
 export function EpubSettings({ disabled }: { disabled: boolean }) {
-  const { direction, setDirection, shifted, setShifted } = useEpubSettings();
+  const { direction, setDirection, shifted, setShifted, trim, setTrim } = useEpubSettings();
   return (
     <div className="epub-settings">
       <div className="segmented" role="group" aria-label="綴じ方向">
@@ -33,6 +33,15 @@ export function EpubSettings({ disabled }: { disabled: boolean }) {
           disabled={disabled}
         />
         見開きの組み合わせを1ページずらす
+      </label>
+      <label className="check" title="ページの周りの白や黒の余白を自動で切ります。表紙は切りません">
+        <input
+          type="checkbox"
+          checked={trim}
+          onChange={(e) => setTrim(e.target.checked)}
+          disabled={disabled}
+        />
+        余白を切り落とす
       </label>
     </div>
   );

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '../../app/session';
 import { downloadBlob } from '../../lib/download';
-import { prepareImage } from '../../lib/epub/image';
+import { inspectImage, prepareImage } from '../../lib/epub/image';
 import { makeZip, readBack } from '../zip-images/testZip';
 import { ZipToEpubTool } from './ZipToEpubTool';
 
@@ -11,7 +11,7 @@ vi.mock('../../lib/download', async (original) => ({
   downloadBlob: vi.fn(),
 }));
 // jsdom は画像を読み込めない。1バイト目が 0 の画像は壊れているものとして扱う
-vi.mock('../../lib/epub/image', () => ({ prepareImage: vi.fn() }));
+vi.mock('../../lib/epub/image', () => ({ prepareImage: vi.fn(), inspectImage: vi.fn() }));
 
 const zipFile = async (name: string, files: Record<string, number[]>) =>
   new File([await makeZip(files)], name);
@@ -99,6 +99,27 @@ describe('ZipToEpubTool', () => {
     expect(opf).toContain('page-progression-direction="ltr"');
     expect(opf).toMatch(/page-0002" properties="page-spread-right"/);
     expect(opf).toMatch(/page-0003" properties="page-spread-left"/);
+  });
+
+  it('「余白を切り落とす」は最初はオフで、オンにすると切る', async () => {
+    const margins = { left: 100, top: 100, right: 100, bottom: 100 };
+    vi.mocked(inspectImage).mockReset().mockResolvedValue({ width: 1000, height: 1500, margins });
+    render(tool);
+    select(await zipFile('1巻.zip', PAGES));
+    expect(screen.getByLabelText('余白を切り落とす')).not.toBeChecked();
+    convert();
+    await finished();
+    expect(inspectImage).not.toHaveBeenCalled();
+
+    vi.mocked(prepareImage).mockClear();
+    fireEvent.click(screen.getByLabelText('余白を切り落とす'));
+    convert();
+    await finished();
+    expect(vi.mocked(prepareImage).mock.calls.map(([, trim]) => trim)).toEqual([
+      undefined,
+      margins,
+      margins,
+    ]);
   });
 
   it('1件失敗しても続け、失敗した理由を示す', async () => {
