@@ -7,6 +7,11 @@ import {
 } from './pageRange';
 
 describe('parsePageRange', () => {
+  it('下限を 0 にすると 0 番を指定できる', () => {
+    expect(parsePageRange('0-2', 10, 0)).toEqual({ pages: [0, 1, 2] });
+    expect(parsePageRange('0', 10)).toEqual({ error: PAGE_RANGE_BOUNDS_ERROR });
+  });
+
   it('空文字は全ページを返す', () => {
     expect(parsePageRange('', 5)).toEqual({ pages: [1, 2, 3, 4, 5] });
   });

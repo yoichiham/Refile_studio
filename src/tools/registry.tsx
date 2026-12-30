@@ -2,6 +2,7 @@ import type { ToolDefinition, ToolGroup } from './types';
 import { MarkdownTool } from './md-to-pdf/MarkdownTool';
 import { ImageTool } from './image/ImageTool';
 import { HeicConvert } from './heic/HeicConvert';
+import { ZipImagesTool } from './zip-images/ZipImagesTool';
 import { PdfToImageTool } from './pdf-to-image/PdfToImageTool';
 import { PdfMergeTool } from './pdf-merge/PdfMergeTool';
 import { PdfPagesTool } from './pdf-pages/PdfPagesTool';
@@ -49,6 +50,14 @@ export const tools: ToolDefinition[] = [
     icon: 'heic',
     group: 'image',
     component: HeicConvert,
+  },
+  {
+    id: 'zip-images',
+    title: 'ZIP 画像並び替え',
+    description: 'ZIP の中の連番画像を並び替え、名前を付け直して書き出します。',
+    icon: 'zip-images',
+    group: 'image',
+    component: ZipImagesTool,
   },
   {
     id: 'audio',

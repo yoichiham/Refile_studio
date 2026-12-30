@@ -13,6 +13,7 @@ export type IconName =
   | 'pdf'
   | 'audio'
   | 'heic'
+  | 'zip-images'
   | 'download'
   | 'copy'
   | 'trash'
@@ -160,6 +161,16 @@ export function Icon({ name, size = 18, ...rest }: IconProps) {
           <circle cx="8.5" cy="8.5" r="1.5" />
           <polyline points="21 15 16 10 5 21" />
           <path d="M14 3l3 3-3 3" />
+        </svg>
+      );
+    case 'zip-images':
+      return (
+        <svg {...common}>
+          <path d="M3 5h6l2 3h10v12H3z" />
+          <path d="M9 17v-5" />
+          <polyline points="7 14 9 12 11 14" />
+          <path d="M15 12v5" />
+          <polyline points="13 15 15 17 17 15" />
         </svg>
       );
     case 'sun':
