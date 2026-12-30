@@ -1409,9 +1409,21 @@ input[type='range'] {
   border-top: 1px solid var(--border);
 }
 
+.zip-footer .btn-row,
 .zip-footer .field-note,
 .zip-footer .loading {
   margin: 0;
+}
+
+.epub-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.field-note.is-warn {
+  color: var(--warn);
 }
 
 /* 画面が小さいと、固定した操作欄が縦に伸びて画像を隠すため、余裕があるときだけ固定する */

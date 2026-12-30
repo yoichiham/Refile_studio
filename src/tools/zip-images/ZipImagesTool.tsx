@@ -26,8 +26,10 @@ import {
   parseMove,
   pickAnchor,
   planNames,
+  titleFromZipName,
   validateZipFile,
 } from './logic';
+import { EpubExport } from './EpubExport';
 import { ThumbGrid, type ThumbSize } from './ThumbGrid';
 import { useZipThumbnails } from './useZipThumbnails';
 import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
@@ -56,6 +58,8 @@ export function ZipImagesTool() {
     [],
   );
   const [thumbSize, setThumbSize] = useToolState<ThumbSize>('zipImages.thumbSize', 'medium');
+  const [epubTitle, setEpubTitle] = useToolState('zipImages.epubTitle', '');
+  const [epubOpen, setEpubOpen] = useState(false);
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   const [side, setSide] = useState<MoveSide>('after');
@@ -124,6 +128,7 @@ export function ZipImagesTool() {
       if (!isCurrent(token)) return;
       setSession({ fileName: file.name, zip, thumbs: new Map() });
       setHistory([zip.images.map((image) => image.path)]);
+      setEpubTitle(titleFromZipName(file.name));
       setSource('');
       setTarget('');
       setStatus('');
@@ -318,21 +323,39 @@ export function ZipImagesTool() {
             />
           </div>
 
-          <div className="btn-row zip-footer">
-            <button
-              type="button"
-              className="btn"
-              onClick={handleDownload}
-              disabled={unchanged || building}
-            >
-              ZIP をダウンロード
-            </button>
-            {building && <Loading label="ZIP を作成中…" />}
-            {plan.renumbered && (
-              <span className="field-note">
-                同じ名前の画像があるため、全体を 001 からの連番に振り直します
-              </span>
+          <div className="zip-footer">
+            {epubOpen && (
+              <EpubExport
+                session={session}
+                order={order}
+                title={epubTitle}
+                onTitleChange={setEpubTitle}
+              />
             )}
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn"
+                onClick={handleDownload}
+                disabled={unchanged || building}
+              >
+                ZIP をダウンロード
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-expanded={epubOpen}
+                onClick={() => setEpubOpen((open) => !open)}
+              >
+                EPUB をダウンロード
+              </button>
+              {building && <Loading label="ZIP を作成中…" />}
+              {plan.renumbered && (
+                <span className="field-note">
+                  同じ名前の画像があるため、全体を 001 からの連番に振り直します
+                </span>
+              )}
+            </div>
           </div>
         </>
       ) : (
