@@ -17,7 +17,16 @@ export type IconName =
   | 'zip-to-epub'
   | 'download'
   | 'copy'
-  | 'trash'
+  | 'lock'
+  | 'unlock'
+  | 'play'
+  | 'check'
+  | 'rotate-left'
+  | 'rotate-right'
+  | 'arrow-left'
+  | 'arrow-right'
+  | 'arrow-up'
+  | 'arrow-down'
   | 'menu'
   | 'chevron'
   | 'sun'
@@ -74,13 +83,72 @@ export function Icon({ name, size = 18, ...rest }: IconProps) {
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
         </svg>
       );
-    case 'trash':
+    case 'lock':
       return (
         <svg {...common}>
-          <polyline points="3 6 5 6 21 6" />
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          <line x1="10" y1="11" x2="10" y2="17" />
-          <line x1="14" y1="11" x2="14" y2="17" />
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      );
+    case 'unlock':
+      return (
+        <svg {...common}>
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 7.6-1.7" />
+        </svg>
+      );
+    case 'play':
+      return (
+        <svg {...common}>
+          <polygon points="6 4 20 12 6 20" />
+        </svg>
+      );
+    case 'check':
+      return (
+        <svg {...common}>
+          <polyline points="4 12 10 18 20 6" />
+        </svg>
+      );
+    case 'rotate-left':
+      return (
+        <svg {...common}>
+          <polyline points="3 4 3 10 9 10" />
+          <path d="M3.5 15a9 9 0 1 0 2-9.4L3 10" />
+        </svg>
+      );
+    case 'rotate-right':
+      return (
+        <svg {...common}>
+          <polyline points="21 4 21 10 15 10" />
+          <path d="M20.5 15a9 9 0 1 1-2-9.4L21 10" />
+        </svg>
+      );
+    case 'arrow-left':
+      return (
+        <svg {...common}>
+          <line x1="20" y1="12" x2="4" y2="12" />
+          <polyline points="11 5 4 12 11 19" />
+        </svg>
+      );
+    case 'arrow-right':
+      return (
+        <svg {...common}>
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <polyline points="13 5 20 12 13 19" />
+        </svg>
+      );
+    case 'arrow-up':
+      return (
+        <svg {...common}>
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <polyline points="5 11 12 4 19 11" />
+        </svg>
+      );
+    case 'arrow-down':
+      return (
+        <svg {...common}>
+          <line x1="12" y1="4" x2="12" y2="20" />
+          <polyline points="5 13 12 20 19 13" />
         </svg>
       );
     case 'text':

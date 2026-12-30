@@ -79,6 +79,7 @@ export function ImageToPdfSection() {
         label="画像をドラッグ&ドロップ、またはクリックして選択（複数可）"
         hint="PNG / JPEG / WebP / GIF / BMP（各最大10MB）。1画像=1ページ・A4縦"
         selectedLabel={files.length > 0 ? `${files.length} 枚選択中` : undefined}
+        changeHint="クリックまたはドラッグで追加"
       />
 
       {files.length > 0 && (
@@ -89,7 +90,7 @@ export function ImageToPdfSection() {
               <span className="file-order">{index + 1}.</span>
               <span className="file-name">{file.name}</span>
               <button type="button" aria-label="上へ移動" onClick={() => move(index, -1)} disabled={index === 0}>
-                ↑
+                <Icon name="arrow-up" size={14} />
               </button>
               <button
                 type="button"
@@ -97,10 +98,10 @@ export function ImageToPdfSection() {
                 onClick={() => move(index, 1)}
                 disabled={index === files.length - 1}
               >
-                ↓
+                <Icon name="arrow-down" size={14} />
               </button>
-              <button type="button" className="btn-ghost" onClick={() => remove(index)}>
-                削除
+              <button type="button" onClick={() => remove(index)}>
+                外す
               </button>
             </li>
           ))}

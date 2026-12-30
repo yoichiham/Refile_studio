@@ -7,8 +7,7 @@ export function HomePage() {
     <div className="home">
       <h1 className="home-title">Refile.studio</h1>
       <p className="home-lead">
-        ブラウザだけで完結するファイル変換ユーティリティ集です。
-        アップロードしたファイルや入力テキストはサーバーに送信されず、すべて端末内で処理されます。
+        ブラウザだけで完結するファイル変換ユーティリティ集です。アップロードしたファイルや入力テキストはサーバーに送信されず、すべて端末内で処理されます。
       </p>
 
       {toolGroups.map((group) => (

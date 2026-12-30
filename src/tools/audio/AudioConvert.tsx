@@ -88,15 +88,8 @@ export function AudioConvert() {
         label="音声ファイルをドラッグ&ドロップ、またはクリックして選択"
         hint="FLAC / WAV / MP3 / M4A / AAC / OGG など（最大100MB）"
         selectedLabel={file ? `${file.name} ・ ${formatBytes(file.size)}` : undefined}
+        onClear={clearFile}
       />
-
-      {file && (
-        <div className="btn-row">
-          <button type="button" className="btn-delete" onClick={clearFile}>
-            <Icon name="trash" size={14} /> 選択した音声を削除
-          </button>
-        </div>
-      )}
 
       <h3 className="section-label" style={{ marginTop: 22 }}>
         出力フォーマット

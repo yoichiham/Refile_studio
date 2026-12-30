@@ -89,6 +89,7 @@ export function PdfMergeTool() {
         onFiles={handleFiles}
         label="PDF をドラッグ&ドロップ、またはクリックして選択（複数可）"
         selectedLabel={files.length > 0 ? `${files.length} ファイル選択中` : undefined}
+        changeHint="クリックまたはドラッグで追加"
       />
 
       {files.length > 0 && (
@@ -99,7 +100,7 @@ export function PdfMergeTool() {
               <span className="file-order">{index + 1}.</span>
               <span className="file-name">{file.name}</span>
               <button type="button" aria-label="上へ移動" onClick={() => move(index, -1)} disabled={index === 0}>
-                ↑
+                <Icon name="arrow-up" size={14} />
               </button>
               <button
                 type="button"
@@ -107,10 +108,10 @@ export function PdfMergeTool() {
                 onClick={() => move(index, 1)}
                 disabled={index === files.length - 1}
               >
-                ↓
+                <Icon name="arrow-down" size={14} />
               </button>
-              <button type="button" className="btn-ghost" onClick={() => remove(index)}>
-                削除
+              <button type="button" onClick={() => remove(index)}>
+                外す
               </button>
             </li>
           ))}

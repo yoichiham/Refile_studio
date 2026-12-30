@@ -7,24 +7,28 @@
   --border-strong: #d7d9df;
   --text: #1f2533;
   --text-nav: #4a5163;
-  --text-muted: #8b909d;
-  --text-faint: #aab0bb;
+  --text-muted: #5f6575;
+  --text-faint: #686e7d;
   --placeholder: #c4c9d2;
   --accent: #2f6df6;
   --accent-hover: #245fe0;
   --accent-soft: #eef3ff;
   /* accent を「塗り」（背景に敷く色）と「文字色」で分離。
-     ライトモードでは同値だが、ダークモードでは暗背景での可読性のため
-     文字色側だけ明るくする必要があるため独立トークンにしている。 */
-  --accent-text: #2f6df6;
+     塗りの青は、文字にすると薄いグレーの背景で明暗比 4.5 を割る。
+     ダークモードでは逆に文字側だけ明るくする必要がある。 */
+  --accent-text: #1f57d6;
   --on-accent: #ffffff;
+  /* 選択中のボタン。濃い青の塗りは、実行ボタンと左メニューの現在地だけに使う */
+  --selected-bg: #e3ebff;
+  --selected-text: #1f57d6;
   --teal: #1aa179;
+  --teal-text: #127a5b;
   --teal-soft: #e7f6f0;
   --green: #18a058;
-  --danger: #d92d20;
+  --danger: #b42318;
   --danger-soft: #fde8e6;
   --danger-border: #f4c4bf;
-  --warn: #b25e02;
+  --warn: #a65600;
   --warn-soft: #fff4e5;
   --warn-border: #f0d3a8;
   /* 透過PNGの下地・PDFの紙面。ダークモードでも白のまま固定する
@@ -58,14 +62,17 @@
   --text: #e7e9ee;
   --text-nav: #c3c8d6;
   --text-muted: #8a90a0;
-  --text-faint: #666c7c;
+  --text-faint: #858b9b;
   --placeholder: #4a4f5e;
-  --accent: #4f86ff;
-  --accent-hover: #6c9aff;
+  --accent: #2f6df6;
+  --accent-hover: #245fe0;
   --accent-soft: #1b2540;
   --accent-text: #7da8ff;
   --on-accent: #ffffff;
+  --selected-bg: #22335c;
+  --selected-text: #a9c4ff;
   --teal: #2dd4a7;
+  --teal-text: #2dd4a7;
   --teal-soft: #0f2b24;
   --green: #3ecf7e;
   --danger: #ff6b5e;
@@ -76,7 +83,7 @@
   --warn-border: #5c4318;
   --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.45);
   --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55);
-  --shadow-accent: 0 4px 12px rgba(79, 134, 255, 0.35);
+  --shadow-accent: 0 4px 12px rgba(47, 109, 246, 0.35);
   --shadow-card: 0 6px 18px rgba(79, 134, 255, 0.16);
 }
 
@@ -139,6 +146,7 @@ button {
 
 .app.is-collapsed .sidebar-head {
   justify-content: center;
+  padding-inline: 0;
 }
 
 .app.is-collapsed .brand {
@@ -170,16 +178,21 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px 16px;
+  padding: 4px 8px 13px 5px;
 }
 
 .hamburger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   border: none;
   background: transparent;
   font-size: 18px;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 0;
   border-radius: 6px;
   line-height: 1;
 }
@@ -218,7 +231,7 @@ button {
   gap: 8px;
   padding: 12px 8px 4px;
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -378,7 +391,6 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
 
 .topbar-actions {
@@ -435,9 +447,8 @@ button {
 
 /* ============ Home ============ */
 .home {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 28px 40px 56px;
+  max-width: 1056px;
+  padding: 28px 28px 56px;
 }
 
 .home-title {
@@ -507,17 +518,26 @@ button {
   color: var(--text-muted);
 }
 
+/* 「す。」だけの行を作らず、文節の切れ目で折り返す */
+.home-lead,
+.tool-card-desc,
+.field-note,
+.dropzone-hint {
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+
 /* ============ Tool content ============ */
 .tool-content {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 26px 40px 56px;
+  /* 左端をヘッダーのツール名（28px）と揃える */
+  max-width: 1056px;
+  padding: 26px 28px 56px;
 }
 
 /* テキスト系はプレビューを広く見せたいので余白を小さく・横幅を広く */
 .tool-content.is-wide {
   max-width: 1440px;
-  padding: 16px 22px 44px;
+  padding: 16px 28px 44px;
 }
 
 .section-label {
@@ -539,6 +559,7 @@ button {
   grid-template-columns: 1fr 1fr;
   gap: 36px;
   align-items: start;
+  margin-top: 24px;
 }
 
 @media (max-width: 980px) {
@@ -547,73 +568,16 @@ button {
   }
 }
 
-/* ---------- Upload card ---------- */
-.upload-card {
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius);
-  padding: 28px;
-  text-align: center;
-  background: var(--bg);
-  cursor: pointer;
-  transition:
-    border-color 0.12s ease,
-    background 0.12s ease;
-  margin-bottom: 28px;
-}
-
-.upload-card.is-over {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.upload-empty {
-  color: var(--text-faint);
-  padding: 28px 0;
-}
-
-.upload-empty-icon {
+/* ---------- Dropzone ---------- */
+.dropzone-row {
   display: flex;
-  justify-content: center;
-  color: var(--text-faint);
-  margin-bottom: 10px;
+  align-items: center;
+  gap: 12px;
 }
 
-.upload-empty-label {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--text-faint);
-  margin-bottom: 4px;
-}
-
-.upload-thumb {
-  max-height: 220px;
-  max-width: 220px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  margin: 0 auto 14px;
-  display: block;
-  object-fit: contain;
-}
-
-.upload-name {
-  font-weight: 600;
-  word-break: break-all;
-}
-
-.upload-meta {
-  color: var(--text-muted);
-  font-size: 13px;
-  margin-top: 4px;
-}
-
-.upload-hint {
-  color: var(--text-faint);
-  font-size: 12px;
-  margin-top: 10px;
-}
-
-/* ---------- Dropzone（PDF など） ---------- */
 .dropzone {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -632,7 +596,14 @@ button {
     background 0.12s ease;
 }
 
+/* 選んだ後は1行に縮め、作業する場所を上に寄せる */
 .dropzone.has-file {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+  text-align: left;
   border-style: solid;
   border-color: var(--teal);
   background: var(--teal-soft);
@@ -646,6 +617,8 @@ button {
 }
 
 .dropzone-icon {
+  display: inline-flex;
+  flex-shrink: 0;
   color: var(--text-faint);
 }
 
@@ -666,6 +639,32 @@ button {
 .dropzone-hint {
   font-size: 12px;
   margin-top: 4px;
+}
+
+.dropzone.has-file .dropzone-hint {
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+}
+
+.dropzone-row > .btn {
+  flex-shrink: 0;
+}
+
+/* 狭い画面では、案内をファイル名の下に回す */
+@media (max-width: 980px) {
+  .dropzone.has-file {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 12px;
+  }
+
+  .dropzone.has-file .dropzone-icon {
+    grid-row: span 2;
+  }
+
+  .dropzone.has-file .dropzone-hint {
+    margin: 0;
+  }
 }
 
 /* ---------- Form controls ---------- */
@@ -732,6 +731,10 @@ select:focus {
 }
 
 .preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid var(--border-strong);
   background: var(--bg);
   color: var(--text);
@@ -748,9 +751,9 @@ select:focus {
 }
 
 .preset.is-active {
-  background: var(--accent);
+  background: var(--selected-bg);
   border-color: var(--accent);
-  color: var(--on-accent);
+  color: var(--selected-text);
 }
 
 .preset:disabled {
@@ -765,7 +768,6 @@ select:focus {
 
 .preset-wide {
   width: 100%;
-  text-align: center;
 }
 
 .segmented {
@@ -791,9 +793,9 @@ select:focus {
 }
 
 .segmented .seg.is-active {
-  background: var(--accent);
+  background: var(--selected-bg);
   border-color: var(--accent);
-  color: var(--on-accent);
+  color: var(--selected-text);
 }
 
 /* quality slider */
@@ -818,7 +820,7 @@ input[type='range'] {
 .slider-scale {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-faint);
   margin-top: 2px;
 }
@@ -845,7 +847,7 @@ input[type='range'] {
 }
 
 .compare-col .compare-head {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   margin-bottom: 2px;
 }
@@ -860,7 +862,7 @@ input[type='range'] {
 }
 
 .compare-col .compare-dim {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -870,7 +872,7 @@ input[type='range'] {
   border-top: 1px solid var(--border);
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--teal);
+  color: var(--teal-text);
 }
 
 .compare-foot.is-up {
@@ -938,36 +940,6 @@ input[type='range'] {
   background: var(--bg-soft);
 }
 
-.btn-ghost {
-  background: transparent;
-  color: var(--danger);
-  border-color: transparent;
-  padding: 4px 8px;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.btn-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: inherit;
-  font-weight: 600;
-  font-size: 13px;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  color: var(--danger);
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.btn-delete:hover:not(:disabled) {
-  background: var(--danger-soft);
-  border-color: var(--danger);
-}
-
 /* topbar action buttons (lighter weight) */
 .topbar-btn {
   display: inline-flex;
@@ -990,7 +962,14 @@ input[type='range'] {
 }
 
 .topbar-btn.is-primary {
-  color: var(--accent-text);
+  padding: 7px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.topbar-btn.is-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--on-accent);
 }
 
 .topbar-btn:disabled {
@@ -999,7 +978,7 @@ input[type='range'] {
 }
 
 .topbar-btn.is-copied {
-  color: var(--teal);
+  color: var(--teal-text);
   background: var(--teal-soft);
   animation: copy-pop 0.25s ease-out;
 }
@@ -1028,7 +1007,7 @@ input[type='range'] {
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 7px 12px;
   border: none;
   background: var(--bg);
   color: var(--text-muted);
@@ -1036,8 +1015,8 @@ input[type='range'] {
 }
 
 .view-toggle button.is-active {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--selected-bg);
+  color: var(--selected-text);
 }
 
 /* EXPORT ドロップダウン（.md / PDF 選択） */
@@ -1105,14 +1084,17 @@ input[type='range'] {
 }
 
 .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: none;
   border: none;
   color: var(--accent-text);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
-  padding: 0;
-  margin-top: 8px;
+  padding: 6px 0;
+  margin-top: 4px;
 }
 
 /* ---------- Loading ---------- */
@@ -1196,17 +1178,25 @@ input[type='range'] {
   font-variant-numeric: tabular-nums;
 }
 
-.file-list button {
+.file-list button,
+.thumb-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
   font: inherit;
   font-size: 12px;
-  padding: 3px 8px;
+  color: var(--text);
+  padding: 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg);
   cursor: pointer;
 }
 
-.file-list button:disabled {
+.file-list button:disabled,
+.thumb-actions button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -1227,7 +1217,7 @@ input[type='range'] {
 }
 
 .batch-status.is-done {
-  color: var(--teal);
+  color: var(--teal-text);
 }
 
 .batch-status.is-error {
@@ -1275,6 +1265,16 @@ input[type='range'] {
   list-style: none;
 }
 
+/* PDF ページ操作：32px のボタン4つが1行に入る幅 */
+.thumb-grid.is-pages {
+  --thumb-size: 168px;
+}
+
+/* 横に回しても枠（カードの内側）からはみ出さない大きさにする */
+.is-pages .thumb-img-wrap img {
+  max-height: calc(var(--thumb-size) - 18px);
+}
+
 /* ZIP 画像並び替え：表示サイズの切り替え（小は既定の 130px） */
 .thumb-grid.is-medium {
   --thumb-size: 220px;
@@ -1316,7 +1316,7 @@ input[type='range'] {
 }
 
 .thumb-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -1324,23 +1324,13 @@ input[type='range'] {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px;
-  margin-top: 6px;
+  gap: 6px;
+  margin-top: 8px;
 }
 
-.thumb-actions button {
-  font: inherit;
-  font-size: 11px;
-  padding: 2px 7px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg);
-  cursor: pointer;
-}
-
-.thumb-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+/* 削除は、押し間違えないよう移動のボタンから離す */
+.thumb-actions.is-delete {
+  margin-top: 12px;
 }
 
 /* ZIP 画像並び替え：カード自体をつかんで動かす */
@@ -1389,7 +1379,7 @@ input[type='range'] {
   border-radius: 4px;
   background: var(--bg-soft);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* 100 枚を超えると縦に長くなるため、移動の操作は上に、ダウンロードは下に固定する */
@@ -1401,6 +1391,18 @@ input[type='range'] {
 
 .zip-controls .field-note {
   margin: 8px 0 0;
+}
+
+/* PDF ページ操作：下のページを消しても「1つ戻す」に手が届くように固定する */
+.page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
 }
 
 .zip-footer {
@@ -1429,12 +1431,14 @@ input[type='range'] {
 /* 画面が小さいと、固定した操作欄が縦に伸びて画像を隠すため、余裕があるときだけ固定する */
 @media (min-width: 740px) and (min-height: 560px) {
   .zip-controls,
+  .page-controls,
   .zip-footer {
     position: sticky;
     z-index: 5;
   }
 
-  .zip-controls {
+  .zip-controls,
+  .page-controls {
     top: var(--topbar-h);
   }
 
@@ -1464,6 +1468,7 @@ input[type='range'] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
   font-size: 13px;
   cursor: pointer;
 }
@@ -1667,14 +1672,6 @@ input[type='range'] {
   border: 1px solid var(--border);
 }
 
-/* PDF→画像：選択ファイルのサムネイルカード */
-.selected-file {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 8px 0 16px;
-}
-
 /* PDF→画像：1ページ目の大きめプレビュー */
 .pdf-preview {
   display: flex;
@@ -1685,7 +1682,7 @@ input[type='range'] {
   background: var(--bg-soft);
   padding: 18px;
   min-height: 200px;
-  margin-bottom: 16px;
+  margin: 16px 0;
 }
 
 .pdf-preview img {

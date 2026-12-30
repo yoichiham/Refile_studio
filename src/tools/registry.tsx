@@ -21,7 +21,7 @@ export const toolGroups: ToolGroupDef[] = [
   { id: 'text', label: 'テキストツール', icon: 'text' },
   { id: 'image', label: '画像ツール', icon: 'image' },
   { id: 'audio', label: 'オーディオツール', icon: 'audio' },
-  { id: 'pdf', label: 'PDFツール', icon: 'pdf' },
+  { id: 'pdf', label: 'PDF ツール', icon: 'pdf' },
 ];
 
 /**
@@ -47,7 +47,7 @@ export const tools: ToolDefinition[] = [
   {
     id: 'heic',
     title: 'HEIC 変換',
-    description: 'iPhone の HEIC / HEIF 写真を JPEG / PNG に変換します。',
+    description: 'iPhone の HEIC / HEIF 写真を JPEG\u00a0/ PNG に変換します。',
     icon: 'heic',
     group: 'image',
     component: HeicConvert,
@@ -71,7 +71,7 @@ export const tools: ToolDefinition[] = [
   {
     id: 'audio',
     title: 'オーディオ変換',
-    description: '音声ファイル（FLAC / WAV など）を MP3 / WAV に変換します。',
+    description: '音声ファイル（FLAC / WAV など）を MP3\u00a0/ WAV に変換します。',
     icon: 'audio',
     group: 'audio',
     component: AudioConvert,

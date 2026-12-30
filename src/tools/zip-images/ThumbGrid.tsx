@@ -1,4 +1,5 @@
 import { type DragEvent, memo, useMemo, useState } from 'react';
+import { Icon } from '../../app/icons';
 import { type MoveSide, type ZipImage, dropSide } from './logic';
 
 /** 表示サイズ。実際の大きさは styles.css の .thumb-grid.is-* で決める。 */
@@ -64,7 +65,7 @@ const ThumbCard = memo(function ThumbCard({
           onClick={() => previous !== undefined && onMove(path, previous, 'before')}
           disabled={previous === undefined}
         >
-          ←
+          <Icon name="arrow-left" size={14} />
         </button>
         <button
           type="button"
@@ -72,7 +73,7 @@ const ThumbCard = memo(function ThumbCard({
           onClick={() => next !== undefined && onMove(path, next, 'after')}
           disabled={next === undefined}
         >
-          →
+          <Icon name="arrow-right" size={14} />
         </button>
       </div>
     </li>

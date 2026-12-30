@@ -78,7 +78,7 @@ export async function buildEpub(sources: readonly EpubSource[], options: EpubOpt
 
 - [x] ブラウザで `buildEpub` を動かし、右開き・左開き・ずらす・横長混在・1枚だけ・`&` を含むタイトル・WebP と BMP 混在の EPUB を作る
 - [x] EPUBCheck で全部エラー 0 を確認する（警告は内容を見て判断する）
-- [ ] 番号入りの見本を渡し、**ユーザーの確認を待つ**。合わない点があればタスク1・2を直す（待つ間に画面の実装を進める）
+- [x] 番号入りの見本を渡し、**ユーザーの確認を待つ**。合わない点があればタスク1・2を直す（待つ間に画面の実装を進める）
 
 ### タスク4：「ZIP → EPUB 変換」ツール
 

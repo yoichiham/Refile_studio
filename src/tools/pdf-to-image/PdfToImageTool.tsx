@@ -111,26 +111,19 @@ export function PdfToImageTool() {
         onFiles={handleFiles}
         label="PDF をドラッグ&ドロップ、またはクリックして選択"
         selectedLabel={file ? `${file.name} ・ ${formatBytes(file.size)}` : undefined}
+        onClear={clearFile}
       />
 
       {file && (
-        <>
-          <div className="selected-file">
-            <button type="button" className="btn-delete" onClick={clearFile}>
-              <Icon name="trash" size={14} /> 削除
-            </button>
-          </div>
-
-          <div className="pdf-preview">
-            {thumbError ? (
-              <div className="preview-empty">{thumbError}</div>
-            ) : thumbSrc ? (
-              <img src={thumbSrc} alt="1ページ目プレビュー" />
-            ) : (
-              <div className="preview-empty">プレビューを読み込み中…</div>
-            )}
-          </div>
-        </>
+        <div className="pdf-preview">
+          {thumbError ? (
+            <div className="preview-empty">{thumbError}</div>
+          ) : thumbSrc ? (
+            <img src={thumbSrc} alt="1ページ目プレビュー" />
+          ) : (
+            <div className="preview-empty">プレビューを読み込み中…</div>
+          )}
+        </div>
       )}
 
       <h3 className="section-label" style={{ marginTop: 16 }}>
@@ -150,8 +143,7 @@ export function PdfToImageTool() {
       </div>
       {format === 'png' && (
         <p className="field-note">
-          PNG は可逆圧縮のため JPEG よりファイルサイズが大きくなります（特に「最高画質」では
-          1ページあたり数十MBになることがあります。ページ範囲指定との併用を推奨します）。
+          PNG は可逆圧縮のため JPEG よりファイルサイズが大きくなります（特に「最高画質」では1ページあたり数十MBになることがあります。ページ範囲指定との併用を推奨します）。
         </p>
       )}
 

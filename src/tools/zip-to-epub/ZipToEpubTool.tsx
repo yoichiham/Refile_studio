@@ -182,22 +182,13 @@ export function ZipToEpubTool() {
               ? `${volumes.length} ファイル選択中`
               : undefined
         }
+        onClear={() => setVolumes([])}
+        clearDisabled={busy}
       />
       <ErrorMessage>{error || undefined}</ErrorMessage>
 
       {volumes.length > 0 && (
         <>
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn-delete"
-              onClick={() => setVolumes([])}
-              disabled={busy}
-            >
-              <Icon name="trash" size={14} /> 選択したファイルを削除
-            </button>
-          </div>
-
           <h3 className="section-label" style={{ marginTop: 22 }}>
             綴じ方向と見開き
           </h3>

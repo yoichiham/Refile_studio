@@ -517,6 +517,15 @@ describe('EPUB の書き出し', () => {
     );
   });
 
+  it('設定を開いている間は、閉じるボタンになる', async () => {
+    await openTool();
+    openPanel();
+    expect(screen.queryByRole('button', { name: 'EPUB をダウンロード' })).toBeNull();
+    fireEvent.click(button('EPUB の設定を閉じる'));
+    expect(screen.queryByRole('button', { name: 'EPUB を保存' })).toBeNull();
+    expect(button('EPUB をダウンロード')).toBeInTheDocument();
+  });
+
   it('EPUB に入らないファイルを、書き出す前に示す', async () => {
     const files = { ...FIVE, 'cover.avif': [9] };
     render(

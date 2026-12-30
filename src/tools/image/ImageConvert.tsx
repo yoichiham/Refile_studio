@@ -64,7 +64,6 @@ export function ImageConvert() {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [output, setOutput] = useState<ImageConvertResult | null>(null);
   const [error, setError] = useState('');
-  const [origUrl, setOrigUrl] = useObjectUrl();
   const [outUrl, setOutUrl] = useObjectUrl();
   // YouTube サムネイル等のクロップモード。ツール切替後も保持し、戻った際に
   // 元画像が意図せず引き伸ばされる（クロップなしで再エンコードされる）事故を防ぐ
@@ -86,7 +85,6 @@ export function ImageConvert() {
         const image = await loadImageElement(file);
         if (!cancelled) {
           setImg(image);
-          setOrigUrl(file);
         }
       } catch {
         if (!cancelled) setError('画像を読み込めませんでした');
@@ -95,7 +93,7 @@ export function ImageConvert() {
     return () => {
       cancelled = true;
     };
-  }, [file, img, setOrigUrl]);
+  }, [file, img]);
 
   const handleFiles = async (incoming: File[]) => {
     const { valid, rejected } = partitionFiles(incoming, validateImageFile);
@@ -121,7 +119,6 @@ export function ImageConvert() {
         // 反映すると古い画像の画素が新しいファイル名で出力されてしまう。
         if (!request.isCurrent(token)) return;
         setImg(image);
-        setOrigUrl(valid[0]);
         setCropRect(null);
         setWidthStr(String(image.naturalWidth));
         setHeightStr(String(image.naturalHeight));
@@ -135,7 +132,6 @@ export function ImageConvert() {
     } else {
       request.invalidate();
       setImg(null);
-      setOrigUrl(null);
       setError(rejected.length > 0 ? rejectionMessage(rejected) : '');
     }
   };
@@ -246,7 +242,6 @@ export function ImageConvert() {
     setHeightStr('');
     setPercent(100);
     setOutput(null);
-    setOrigUrl(null);
     setOutUrl(null);
     batch.reset();
     setError('');
@@ -299,21 +294,16 @@ export function ImageConvert() {
   return (
     <>
       <ImageUploadCard
-        fileName={file?.name}
-        previewUrl={origUrl}
-        metaLine={img ? `${img.naturalWidth} × ${img.naturalHeight}px ・ ${formatBytes(origBytes)}` : undefined}
-        multiple
-        multipleLabel={files.length > 1 ? `${files.length} 枚選択中` : undefined}
+        selectedLabel={
+          files.length > 1
+            ? `${files.length} 枚選択中`
+            : file && img
+              ? `${file.name} ・ ${img.naturalWidth} × ${img.naturalHeight}px ・ ${formatBytes(origBytes)}`
+              : file?.name
+        }
         onFiles={handleFiles}
+        onClear={clearFiles}
       />
-
-      {files.length > 0 && (
-        <div className="btn-row">
-          <button type="button" className="btn-delete" onClick={clearFiles}>
-            <Icon name="trash" size={14} /> 選択した画像を削除
-          </button>
-        </div>
-      )}
 
       {img && (
         <div className="two-col">
@@ -339,7 +329,13 @@ export function ImageConvert() {
                 onClick={applyYoutubeThumbnail}
                 disabled={ytBusy}
               >
-                {ytBusy ? '変換中…' : '▶ YouTube サムネイル（2MB）'}
+                {ytBusy ? (
+                  '変換中…'
+                ) : (
+                  <>
+                    <Icon name="play" size={14} /> YouTube サムネイル（2MB）
+                  </>
+                )}
               </button>
             </div>
             <p className="field-note">16:9 以外の画像は中央を基準にクロップされます。</p>
@@ -347,7 +343,7 @@ export function ImageConvert() {
             <div className="row">
               <div className="field">
                 <label className="field-label" htmlFor="img-w">
-                  幅 (PX)
+                  幅 (px)
                 </label>
                 <input id="img-w" type="number" min={1} max={9999} value={widthStr} onChange={(e) => onWidth(e.target.value)} />
               </div>
@@ -360,18 +356,18 @@ export function ImageConvert() {
                 aria-pressed={lock}
                 style={{ marginBottom: 2 }}
               >
-                {lock ? '🔒' : '🔓'}
+                <Icon name={lock ? 'lock' : 'unlock'} size={16} />
               </button>
               <div className="field">
                 <label className="field-label" htmlFor="img-h">
-                  高さ (PX)
+                  高さ (px)
                 </label>
                 <input id="img-h" type="number" min={1} max={9999} value={heightStr} onChange={(e) => onHeight(e.target.value)} />
               </div>
             </div>
 
             <button type="button" className="link-button" onClick={() => applyPercent(100)}>
-              ↺ 元のサイズに戻す
+              <Icon name="rotate-left" size={14} /> 元のサイズに戻す
             </button>
 
             <h3 className="section-label" style={{ marginTop: 22 }}>
@@ -438,7 +434,9 @@ export function ImageConvert() {
 
       {files.length > 1 && (
         <>
-          <h3 className="section-label">リサイズ（一括）</h3>
+          <h3 className="section-label" style={{ marginTop: 24 }}>
+            リサイズ（一括）
+          </h3>
           <div className="segmented">
             <button
               type="button"
@@ -472,7 +470,7 @@ export function ImageConvert() {
           ) : (
             <div className="field" style={{ maxWidth: 200 }}>
               <label className="field-label" htmlFor="batch-long-edge">
-                長辺 (PX)
+                長辺 (px)
               </label>
               <input
                 id="batch-long-edge"
@@ -486,8 +484,7 @@ export function ImageConvert() {
           )}
           <p className="field-note">
             複数ファイルへの一括適用のため、縦横比を保つ指定のみ選べます（幅・高さの個別指定や
-            YouTube サムネイルは、画像ごとに縦横比が異なると歪んでしまうため使えません）。元の
-            長辺より大きい値を指定しても拡大はしません。
+            YouTube サムネイルは、画像ごとに縦横比が異なると歪んでしまうため使えません）。元の長辺より大きい値を指定しても拡大はしません。
           </p>
 
           <h3 className="section-label" style={{ marginTop: 22 }}>
