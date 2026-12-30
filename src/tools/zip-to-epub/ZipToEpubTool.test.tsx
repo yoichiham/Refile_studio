@@ -122,6 +122,33 @@ describe('ZipToEpubTool', () => {
     ]);
   });
 
+  it('「余白を切り落とす」がオンのときだけ、切り取りを確認できる', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:page');
+    URL.revokeObjectURL = vi.fn();
+    vi.mocked(inspectImage)
+      .mockReset()
+      .mockResolvedValue({
+        width: 1000,
+        height: 1500,
+        margins: { left: 100, top: 100, right: 100, bottom: 100 },
+      });
+    render(tool);
+    select(await zipFile('1巻.zip', PAGES), await zipFile('2巻.zip', PAGES));
+    expect(screen.queryByRole('button', { name: '切り取りを確認' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('余白を切り落とす'));
+    fireEvent.click(within(rows()[1]).getByRole('button', { name: '切り取りを確認' }));
+    const dialog = await screen.findByRole('dialog', { name: '切り取りの確認：2巻.zip' });
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole('figure')
+          .map((f) => f.textContent),
+      ).toEqual(['002.jpg', '010.jpg']),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('1件失敗しても続け、失敗した理由を示す', async () => {
     render(tool);
     select(

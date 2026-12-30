@@ -495,6 +495,28 @@ describe('EPUB の書き出し', () => {
     ]);
   });
 
+  it('今の並び順で切り取りを確認できる', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:page');
+    URL.revokeObjectURL = vi.fn();
+    const margins = { left: 100, top: 100, right: 100, bottom: 100 };
+    vi.mocked(inspectImage).mockReset().mockResolvedValue({ width: 1000, height: 1500, margins });
+    await openTool();
+    await move('1', '5');
+    openPanel();
+    expect(screen.queryByRole('button', { name: '切り取りを確認' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('余白を切り落とす'));
+    fireEvent.click(button('切り取りを確認'));
+    const dialog = await screen.findByRole('dialog', { name: '切り取りの確認：sample.zip' });
+    // 2枚目が先頭（表紙）になったので、3枚目から示す
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole('figure')
+          .map((f) => f.textContent),
+      ).toEqual(['003.jpg', '004.jpg', '005.jpg', '001.jpg']),
+    );
+  });
+
   it('EPUB に入らないファイルを、書き出す前に示す', async () => {
     const files = { ...FIVE, 'cover.avif': [9] };
     render(

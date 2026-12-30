@@ -9,7 +9,7 @@ import {
   buildPage,
   pagePaths,
 } from './logic';
-import { type Margins, matchSpreads } from './trim';
+import { hasTrim, matchSpreads } from './trim';
 
 const EPUB_MIME = 'application/epub+zip';
 export const EPUB_BUILD_ERROR = 'EPUB の作成に失敗しました';
@@ -113,10 +113,6 @@ async function planPages(
   // 表紙は切らない。白地の表紙が多く、本棚での見え方も変わるため
   const trims = margins.map((m, index) => (index > 0 && m && hasTrim(m) ? m : undefined));
   return { spreads, trims };
-}
-
-function hasTrim({ left, top, right, bottom }: Margins): boolean {
-  return left + top + right + bottom > 0;
 }
 
 async function readImage<T>(source: EpubSource, process: (image: Blob) => Promise<T>): Promise<T> {

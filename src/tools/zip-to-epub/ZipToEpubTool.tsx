@@ -17,6 +17,7 @@ import {
   progressLabel,
 } from '../../lib/epub/build';
 import { EpubSettings } from '../../lib/epub/EpubSettings';
+import { TrimPreview } from '../../lib/epub/TrimPreview';
 import { useEpubSettings } from '../../lib/epub/useEpubSettings';
 import { partitionFiles, rejectionMessage } from '../../lib/fileIntake';
 import { withExtension } from '../../lib/filename';
@@ -63,6 +64,7 @@ export function ZipToEpubTool() {
   const [run, setRun] = useToolState<Run | null>('zipToEpub.run', null);
   const { direction, shifted, trim } = useEpubSettings();
   const [error, setError] = useState('');
+  const [previewing, setPreviewing] = useState<Volume | null>(null);
   const [pages, setPages] = useState<EpubProgress | null>(null);
   const [stopping, setStopping] = useState(run?.controller.signal.aborted ?? false);
 
@@ -115,18 +117,14 @@ export function ZipToEpubTool() {
     const taken = new Set<string>();
     const convert = async ({ id, name, file, title }: Volume) => {
       try {
-        const zip = await openZip(file);
-        const sources = epubSources(
-          zip,
-          zip.images.map((image) => image.path),
-        );
+        const { sources, others } = await openVolume(file);
         const options = { title: title.trim() || titleFromZipName(name), direction, shifted, trim };
         const epub = await buildEpub(sources, options, (progress) => listener.current?.(progress));
         // できた巻から保存して手放す。まとめて持つと、合計容量によってはメモリが足りなくなるため
         downloadBlob(epub, uniqueName(taken, withExtension(name, 'epub')));
         updateVolume(id, {
           detail: `${sources.length}ページ ・ ${formatBytes(epub.size)}`,
-          skipped: zip.others,
+          skipped: others,
         });
       } catch (e) {
         updateVolume(id, { detail: e instanceof Error ? e.message : EPUB_BUILD_ERROR });
@@ -220,6 +218,11 @@ export function ZipToEpubTool() {
                     disabled={busy}
                   />
                 </label>
+                {trim && (
+                  <button type="button" onClick={() => setPreviewing(volume)} disabled={busy}>
+                    切り取りを確認
+                  </button>
+                )}
                 <span className={`batch-status is-${volume.status}`}>
                   {STATUS_LABELS[volume.status]}
                 </span>
@@ -270,6 +273,21 @@ export function ZipToEpubTool() {
           )}
         </>
       )}
+
+      {previewing && (
+        <TrimPreview
+          title={previewing.name}
+          load={async () => (await openVolume(previewing.file)).sources}
+          onClose={() => setPreviewing(null)}
+        />
+      )}
     </div>
   );
+}
+
+/** ZIP を開き、エクスプローラーと同じ順に並べた画像と、EPUB に入れないファイルを返す。 */
+async function openVolume(file: File) {
+  const zip = await openZip(file);
+  const order = zip.images.map((image) => image.path);
+  return { sources: epubSources(zip, order), others: zip.others };
 }

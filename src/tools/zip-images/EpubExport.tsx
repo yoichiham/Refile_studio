@@ -9,6 +9,7 @@ import {
   progressLabel,
 } from '../../lib/epub/build';
 import { EpubSettings } from '../../lib/epub/EpubSettings';
+import { TrimPreview } from '../../lib/epub/TrimPreview';
 import { useEpubSettings } from '../../lib/epub/useEpubSettings';
 import { withExtension } from '../../lib/filename';
 import { listFiles, titleFromZipName } from './logic';
@@ -27,6 +28,7 @@ export function EpubExport({ session, order, title, onTitleChange }: EpubExportP
   const { direction, shifted, trim } = useEpubSettings();
   const [progress, setProgress] = useState<EpubProgress | null>(null);
   const [error, setError] = useState('');
+  const [previewing, setPreviewing] = useState(false);
   const sessionRef = useRef(session);
   const { fileName, zip } = session;
 
@@ -71,6 +73,16 @@ export function EpubExport({ session, order, title, onTitleChange }: EpubExportP
           />
         </label>
         <EpubSettings disabled={busy} />
+        {trim && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setPreviewing(true)}
+            disabled={busy}
+          >
+            切り取りを確認
+          </button>
+        )}
         <button type="button" className="btn" onClick={handleSave} disabled={busy}>
           EPUB を保存
         </button>
@@ -82,6 +94,13 @@ export function EpubExport({ session, order, title, onTitleChange }: EpubExportP
       )}
       {progress && <Loading label={`EPUB を作成中… ${progressLabel(progress)}`} />}
       <ErrorMessage>{error || undefined}</ErrorMessage>
+      {previewing && (
+        <TrimPreview
+          title={fileName}
+          load={async () => epubSources(zip, order)}
+          onClose={() => setPreviewing(false)}
+        />
+      )}
     </div>
   );
 }

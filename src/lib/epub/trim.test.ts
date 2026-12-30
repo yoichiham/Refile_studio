@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type GrayImage, type Margins, findMargins, matchSpreads, planTrim } from './trim';
+import {
+  type GrayImage,
+  type Margins,
+  findMargins,
+  matchSpreads,
+  planTrim,
+  samplePages,
+} from './trim';
 
 const W = 400;
 const H = 600;
@@ -163,5 +170,18 @@ describe('matchSpreads', () => {
   it('白紙のページは比較に入れない', () => {
     const plans = [NO_MARGINS, m(200, 100), null];
     expect(matchSpreads(plans, heights(3), ['center', 'right', 'left'], 'rtl')).toEqual(plans);
+  });
+});
+
+describe('samplePages', () => {
+  it('表紙を除き、最初と最後を含めて等間隔に選ぶ', () => {
+    expect(samplePages(101)).toEqual([1, 21, 41, 60, 80, 100]);
+    expect(samplePages(8)).toEqual([1, 2, 3, 5, 6, 7]);
+  });
+
+  it('少なければ全部選ぶ', () => {
+    expect(samplePages(7)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(samplePages(2)).toEqual([1]);
+    expect(samplePages(1)).toEqual([]);
   });
 });

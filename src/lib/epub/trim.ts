@@ -143,3 +143,17 @@ export function matchSpreads(
   }
   return result;
 }
+
+export function hasTrim({ left, top, right, bottom }: Margins): boolean {
+  return left + top + right + bottom > 0;
+}
+
+const PREVIEW_PAGES = 6;
+
+/** 切り取りの確認に使うページの番号。切らない表紙（0）を除き、等間隔に選ぶ。 */
+export function samplePages(total: number): number[] {
+  const last = total - 1;
+  const count = Math.min(PREVIEW_PAGES, last);
+  if (count <= 1) return last >= 1 ? [1] : [];
+  return Array.from({ length: count }, (_, k) => 1 + Math.round((k * (last - 1)) / (count - 1)));
+}
