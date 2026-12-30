@@ -8,6 +8,7 @@ import {
   moveItems,
   outputZipName,
   parseMove,
+  pickAnchor,
   planNames,
   validateZipFile,
 } from './logic';
@@ -223,4 +224,27 @@ it('dropSide は左半分なら前、右半分なら後ろ', () => {
   const rect = { left: 100, width: 50 };
   expect(dropSide(124, rect)).toBe('before');
   expect(dropSide(125, rect)).toBe('after');
+});
+
+describe('pickAnchor', () => {
+  const card = (top: number) => ({ top, bottom: top + 200 });
+
+  it('半分以上見えている最初のカードを選ぶ', () => {
+    expect(pickAnchor([card(-250), card(-50), card(150)], [], 60, 800)).toBe(2);
+    expect(pickAnchor([card(-250), card(0), card(200)], [], 60, 800)).toBe(1);
+  });
+
+  it('優先するカードが見えていれば、指定した順に選ぶ', () => {
+    expect(pickAnchor([card(100), card(300), card(500)], [2, 1], 60, 800)).toBe(2);
+  });
+
+  it('優先するカードが画面の外なら、次の候補か見えている最初のカードを選ぶ', () => {
+    expect(pickAnchor([card(-300), card(100), card(300)], [0, 2], 60, 800)).toBe(2);
+    expect(pickAnchor([card(100), card(300), card(900)], [2, -1], 60, 800)).toBe(0);
+  });
+
+  it('どれも見えていなければ -1', () => {
+    expect(pickAnchor([card(900), card(1100)], [0], 60, 800)).toBe(-1);
+    expect(pickAnchor([], [], 60, 800)).toBe(-1);
+  });
 });

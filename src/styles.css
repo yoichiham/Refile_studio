@@ -1267,11 +1267,21 @@ input[type='range'] {
 
 .thumb-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  --thumb-size: 130px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--thumb-size)), 1fr));
   gap: 12px;
   margin: 18px 0;
   padding: 0;
   list-style: none;
+}
+
+/* ZIP 画像並び替え：表示サイズの切り替え（小は既定の 130px） */
+.thumb-grid.is-medium {
+  --thumb-size: 220px;
+}
+
+.thumb-grid.is-large {
+  --thumb-size: 320px;
 }
 
 .thumb {
@@ -1286,7 +1296,7 @@ input[type='range'] {
    はみ出さないよう overflow:hidden にし、画像側は正方形に収まる
    サイズへ制限する（回転後も同じ正方形に収まる保証のため）。 */
 .thumb-img-wrap {
-  height: 130px;
+  height: var(--thumb-size);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1295,8 +1305,9 @@ input[type='range'] {
 }
 
 .thumb-img-wrap img {
-  max-width: 130px;
-  max-height: 130px;
+  /* 枠の内側は --thumb-size より狭いことがある。100% も効かせないと横長の画像の左右が切れる */
+  max-width: min(100%, var(--thumb-size));
+  max-height: var(--thumb-size);
   width: auto;
   height: auto;
   border: 1px solid var(--border);
@@ -1437,10 +1448,29 @@ input[type='range'] {
   width: auto;
 }
 
-.move-form-history {
+.move-form-end {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.move-form .segmented {
+  align-items: center;
+  gap: 4px;
+  margin: 0 8px 0 0;
+}
+
+.move-form-label {
+  margin-right: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.move-form .segmented .seg {
+  padding: 8px 12px;
 }
 
 .empty-state {
