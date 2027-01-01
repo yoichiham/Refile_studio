@@ -3,6 +3,7 @@ import { Dropzone } from '../../lib/components/Dropzone';
 import { ErrorMessage } from '../../lib/components/ErrorMessage';
 import { ProgressBar } from '../../lib/components/ProgressBar';
 import {
+  BATCH_STATUS_LABELS,
   type BatchItemStatus,
   batchSummaryMessage,
   runBatch,
@@ -26,18 +27,11 @@ import { formatBytes } from '../../lib/format';
 import { useToolHeader } from '../../app/header';
 import { useToolState } from '../../app/session';
 import { Icon } from '../../app/icons';
-import { listFiles, titleFromZipName, validateZipFile } from '../zip-images/logic';
+import { ZIP_ACCEPT, listFiles, titleFromZipName, validateZipFile } from '../zip-images/logic';
 import { epubSources, openZip } from '../zip-images/zip';
 
 const MAX_VOLUMES = 20;
 const BUSY_ERROR = '変換中は ZIP を選び直せません。中止してから選んでください';
-
-const STATUS_LABELS: Record<BatchItemStatus, string> = {
-  pending: '待機中',
-  running: '変換中…',
-  done: '完了',
-  error: '失敗',
-};
 
 interface Volume {
   id: string;
@@ -169,7 +163,7 @@ export function ZipToEpubTool() {
   return (
     <div className="tool-content">
       <Dropzone
-        accept=".zip"
+        accept={ZIP_ACCEPT}
         multiple
         onFiles={handleFiles}
         icon="zip-to-epub"
@@ -216,7 +210,7 @@ export function ZipToEpubTool() {
                   </button>
                 )}
                 <span className={`batch-status is-${volume.status}`}>
-                  {STATUS_LABELS[volume.status]}
+                  {BATCH_STATUS_LABELS[volume.status]}
                 </span>
                 {volume.detail && <span className="volume-detail">{volume.detail}</span>}
                 {volume.skipped.length > 0 && (

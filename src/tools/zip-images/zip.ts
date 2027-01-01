@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
 import type { EpubSource } from '../../lib/epub/build';
+import { loadJSZip } from '../../lib/jszip';
 import {
   DUPLICATE_NAMES_ERROR,
   type ZipContents,
@@ -58,12 +59,10 @@ function watchDuplicates(zip: JSZip): () => boolean {
 }
 
 async function loadZip(file: Blob): Promise<JSZip> {
-  let hasDuplicates: () => boolean;
-  let zip: JSZip;
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  const hasDuplicates = watchDuplicates(zip);
   try {
-    const { default: JSZip } = await import('jszip');
-    zip = new JSZip();
-    hasDuplicates = watchDuplicates(zip);
     await zip.loadAsync(file, {
       decodeFileName: (bytes) => decodeZipName(bytes as Uint8Array),
     });
@@ -86,7 +85,7 @@ export async function openZip(file: Blob): Promise<LoadedZip> {
     ...contents,
     readImage: (path) => zip.files[path].async('blob'),
     build: async (order, names) => {
-      const { default: JSZip } = await import('jszip');
+      const JSZip = await loadJSZip();
       const out = new JSZip();
       const add = async (path: string, newPath: string) => {
         const entry = zip.files[path];

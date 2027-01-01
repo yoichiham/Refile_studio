@@ -63,3 +63,9 @@ export function canvasToBlob(
     );
   });
 }
+
+/** 使い終わった canvas を手放す。48MP の写真は1枚で約 200MB あり、自動の片付けを待つと足りなくなる。 */
+export function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}

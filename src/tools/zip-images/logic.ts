@@ -1,6 +1,6 @@
 import { validateBatchCount } from '../../lib/batch';
-import { parsePageRange } from '../../lib/pageRange';
-import { compareLikeExplorer } from './explorerOrder';
+import { compareLikeExplorer } from '../../lib/explorerOrder';
+import { isSameOrder, parseNumbers } from '../../lib/reorder/logic';
 
 export const ZIP_TYPE_ERROR = 'ZIP ファイルを選択してください';
 export const ZIP_SIZE_ERROR = 'ファイルサイズは500MB以下にしてください';
@@ -44,12 +44,14 @@ export interface ZipContents {
 const IMAGE_NAME = /^(.*)(\.(?:jpe?g|png|webp|gif|bmp))$/i;
 const OS_FILE = /^(?:thumbs\.db|desktop\.ini|\.ds_store|\._.*)$/i;
 
+export const ZIP_ACCEPT = '.zip';
+
 /**
  * ZIP ファイルを拡張子とサイズで検証する。エラーは日本語、正常は null。
  * MIME は OS により application/zip・application/x-zip-compressed・空と変わるため見ない。
  */
 export function validateZipFile(file: { name: string; size: number }): string | null {
-  if (!file.name.toLowerCase().endsWith('.zip')) return ZIP_TYPE_ERROR;
+  if (!file.name.toLowerCase().endsWith(ZIP_ACCEPT)) return ZIP_TYPE_ERROR;
   if (file.size > MAX_ZIP_BYTES) return ZIP_SIZE_ERROR;
   return null;
 }
@@ -115,25 +117,20 @@ function resolveNumbers(
   input: string,
   images: readonly ZipImage[],
 ): { paths: string[] } | { error: string } {
-  const halfWidth = input.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
-  // 空欄は parsePageRange では「全ページ」の意味になるため、先に弾く
-  if (halfWidth.trim() === '') return { error: NUMBER_FORMAT_ERROR };
-  // parsePageRange は空白を取り除くため、「1 2」が 12 番になり別の画像が動いてしまう
-  if (/\d\s+\d/.test(halfWidth)) return { error: NUMBER_FORMAT_ERROR };
-  const range = parsePageRange(halfWidth, MAX_IMAGE_NUMBER, 0);
-  if ('error' in range) return { error: NUMBER_FORMAT_ERROR };
+  const numbers = parseNumbers(input, MAX_IMAGE_NUMBER, 0);
+  if (!numbers) return { error: NUMBER_FORMAT_ERROR };
 
   const byNumber = new Map<number, string[]>();
   for (const { number, path } of images) {
     if (number !== null) byNumber.set(number, [...(byNumber.get(number) ?? []), path]);
   }
-  const missing = range.pages.find((n) => !byNumber.has(n));
+  const missing = numbers.find((n) => !byNumber.has(n));
   if (missing !== undefined) return { error: `${missing}番の画像はありません` };
-  const duplicated = range.pages.find((n) => byNumber.get(n)!.length > 1);
+  const duplicated = numbers.find((n) => byNumber.get(n)!.length > 1);
   if (duplicated !== undefined) {
     return { error: `${duplicated}番の画像が複数あります。ドラッグで動かしてください` };
   }
-  return { paths: range.pages.flatMap((n) => byNumber.get(n)!) };
+  return { paths: numbers.flatMap((n) => byNumber.get(n)!) };
 }
 
 /**
@@ -152,54 +149,6 @@ export function parseMove(
   if (to.paths.length !== 1) return { error: NUMBER_FORMAT_ERROR };
   if (from.paths.includes(to.paths[0])) return { error: TARGET_IN_MOVED_ERROR };
   return { moved: from.paths, target: to.paths[0] };
-}
-
-export type MoveSide = 'before' | 'after';
-
-/**
- * moved を、今の並び順を保ったまま target の前後へ移す。
- * 並びが変わらなければ order をそのまま返す（呼び出し側は === で判定できる）。
- */
-export function moveItems(
-  order: readonly string[],
-  moved: readonly string[],
-  target: string,
-  side: MoveSide,
-): readonly string[] {
-  const movedSet = new Set(moved);
-  if (movedSet.has(target)) return order;
-  const next = order.filter((path) => !movedSet.has(path));
-  const at = next.indexOf(target) + (side === 'after' ? 1 : 0);
-  next.splice(at, 0, ...order.filter((path) => movedSet.has(path)));
-  return isSameOrder(order, next) ? order : next;
-}
-
-/** カードの左半分に落としたら前、右半分なら後ろに入れる。 */
-export function dropSide(clientX: number, rect: { left: number; width: number }): MoveSide {
-  return clientX < rect.left + rect.width / 2 ? 'before' : 'after';
-}
-
-/**
- * 表示サイズを変えたあとも画面の同じ位置に残すカードを選ぶ（なければ -1）。
- * preferred の番号を先頭から見て、見えていればそれを、なければ見えている最初のカードを選ぶ。
- * viewTop〜viewBottom に中央が入っていれば「見えている」とみなす。
- */
-export function pickAnchor(
-  cards: readonly { top: number; bottom: number }[],
-  preferred: readonly number[],
-  viewTop: number,
-  viewBottom: number,
-): number {
-  const isVisible = (card: { top: number; bottom: number } | undefined) => {
-    if (!card) return false;
-    const center = (card.top + card.bottom) / 2;
-    return center > viewTop && center < viewBottom;
-  };
-  return preferred.find((index) => isVisible(cards[index])) ?? cards.findIndex(isVisible);
-}
-
-export function isSameOrder(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((path, i) => path === b[i]);
 }
 
 /**

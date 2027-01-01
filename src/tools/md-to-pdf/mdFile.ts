@@ -1,3 +1,4 @@
+import { matchesAccept } from '../../lib/accept';
 import { timestampFileName } from '../../lib/filename';
 import { isBlank } from '../../lib/validation';
 
@@ -5,6 +6,20 @@ export const EMPTY_TEXT_ERROR = 'テキストを入力してください';
 
 /** UTF-8 BOM。Windows のメモ帳などで UTF-8 と判定させ文字化けを防ぐ。 */
 const UTF8_BOM = '\uFEFF';
+
+export const MARKDOWN_TYPE_ERROR = 'Markdown ファイル（.md）を選択してください';
+
+/** OS によって type が空になるため、拡張子でも見分ける。 */
+export const MARKDOWN_ACCEPT = '.md,.markdown,text/markdown';
+
+export function validateMarkdownFile(file: { name: string; type: string }): string | null {
+  return matchesAccept(file, MARKDOWN_ACCEPT) ? null : MARKDOWN_TYPE_ERROR;
+}
+
+/** ファイル名入力欄に入れる、拡張子なしの名前。 */
+export function markdownTitle(fileName: string): string {
+  return fileName.replace(/\.(md|markdown)$/i, '');
+}
 
 export interface MarkdownFile {
   fileName: string;

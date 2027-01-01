@@ -32,15 +32,10 @@ export async function isJapaneseFontCached(): Promise<boolean> {
 }
 
 /**
- * フォントをバックグラウンド取得し破棄する。
- * runtime caching（vite.config.ts の CacheFirst）が Service Worker 経由で自動保存する。
+ * フォントを取得し、オフラインで使えるように保存する（読み出しは Service Worker が行う）。
+ * 初めて開いたときは Service Worker がまだ動いていないため、保存までここで行う。
  */
 export async function prefetchJapaneseFont(): Promise<void> {
-  const base = import.meta.env.BASE_URL;
-  await Promise.all(
-    fontUrls(base).map(async (url) => {
-      const res = await fetch(url);
-      await res.arrayBuffer();
-    }),
-  );
+  const cache = await caches.open(FONTS_CACHE_NAME);
+  await cache.addAll(fontUrls(import.meta.env.BASE_URL));
 }

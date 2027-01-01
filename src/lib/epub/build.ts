@@ -1,3 +1,4 @@
+import { loadJSZip } from '../jszip';
 import { inspectImage, prepareImage } from './image';
 import {
   CONTAINER_XML,
@@ -52,7 +53,7 @@ export async function buildEpub(
   const total = sources.length;
   const inspected = options.trim ? await planPages(sources, options, onPage) : null;
 
-  const { default: JSZip } = await import('jszip');
+  const JSZip = await loadJSZip();
   const zip = new JSZip();
   // フォルダの項目を作らせない。mimetype が先頭の項目でなくなるのを防ぐため
   const add = (path: string, data: string | Uint8Array) =>

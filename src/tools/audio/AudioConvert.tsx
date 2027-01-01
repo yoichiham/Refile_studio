@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ErrorMessage } from '../../lib/components/ErrorMessage';
 import { Dropzone } from '../../lib/components/Dropzone';
 import { Loading } from '../../lib/components/Loading';
+import { ProgressBar } from '../../lib/components/ProgressBar';
 import { downloadBlob } from '../../lib/download';
 import { withExtension } from '../../lib/filename';
 import { formatBytes } from '../../lib/format';
@@ -11,6 +12,7 @@ import { Icon } from '../../app/icons';
 import {
   type AudioFormat,
   type Mp3Bitrate,
+  AUDIO_ENCODE_ERROR,
   AUDIO_INPUT_EXTENSIONS,
   MP3_BITRATES,
   validateAudioFile,
@@ -28,6 +30,9 @@ export function AudioConvert() {
   const [format, setFormat] = useToolState<AudioFormat>('audio.format', 'mp3');
   const [bitrate, setBitrate] = useToolState<Mp3Bitrate>('audio.bitrate', 192);
   const [busy, setBusy] = useState(false);
+  // 変換の進み具合（0〜1）。音声を読み込んでいる間は null
+  const [progress, setProgress] = useState<number | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
   const [error, setError] = useState('');
 
   const handleFiles = (files: File[]) => {
@@ -48,15 +53,21 @@ export function AudioConvert() {
 
   const handleConvert = async () => {
     if (!file) return;
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setBusy(true);
     setError('');
     try {
-      const { blob, ext } = await convertAudio(file, format, bitrate);
+      const { blob, ext } = await convertAudio(file, format, bitrate, {
+        signal: controller.signal,
+        onProgress: setProgress,
+      });
       downloadBlob(blob, withExtension(file.name, ext));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '変換に失敗しました');
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : AUDIO_ENCODE_ERROR);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -133,7 +144,28 @@ export function AudioConvert() {
 
       <ErrorMessage>{error || undefined}</ErrorMessage>
 
-      {busy && <Loading label="変換中…（長い音源は時間がかかります）" />}
+      {busy && (
+        <>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => controllerRef.current?.abort()}
+            >
+              中止
+            </button>
+          </div>
+          {progress === null ? (
+            <Loading label="読み込み中…" />
+          ) : (
+            <ProgressBar
+              done={progress}
+              total={1}
+              label={`変換中… ${Math.round(progress * 100)}%`}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { loadJSZip } from './jszip';
+
 /**
  * Blob をローカルにダウンロードさせる（サーバー送信なし。SPEC §2.1-1）。
  * revoke は click 直後ではなく遅延実行する。Safari/Firefox では大容量 Blob の
@@ -41,7 +43,7 @@ export async function downloadResults(
     downloadBlob(results[0].blob, results[0].name);
     return;
   }
-  const { default: JSZip } = await import('jszip');
+  const JSZip = await loadJSZip();
   const zip = new JSZip();
   results.forEach((r) => zip.file(r.name, r.blob));
   const zipBlob = await zip.generateAsync({ type: 'blob' });

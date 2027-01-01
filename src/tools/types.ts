@@ -17,6 +17,8 @@ export interface ToolDefinition {
   description: string;
   /** サイドバー用アイコン（icons.tsx のキー） */
   icon: IconName;
+  /** 受け付けるファイル（input 要素の accept と同じ書き方）。ホームで、使えるツールを選ぶのに使う */
+  accept: string;
   /** 所属カテゴリ */
   group: ToolGroup;
   /** ツール本体コンポーネント */

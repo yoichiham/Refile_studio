@@ -58,6 +58,57 @@ describe('useBatchRun', () => {
     expect(result.current.busy).toBe(false);
   });
 
+  it('中止しても、それまでに変換できた分は残り、あとから保存できる', async () => {
+    const downloadSpy = vi.spyOn(downloadModule, 'downloadResults').mockResolvedValue();
+    const { result } = renderHook(() => useBatchRun());
+    const files: Named[] = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
+    const convert = async (f: Named) => {
+      if (f.name === 'b') act(() => result.current.cancel());
+      return { name: f.name, blob: new Blob([f.name]) };
+    };
+
+    await act(async () => {
+      await result.current.run(files, convert, { zipName: 'out.zip' });
+    });
+    expect(downloadSpy).not.toHaveBeenCalled();
+    expect(result.current.cancelled).toBe(true);
+    expect(result.current.finished.map((r) => r.name)).toEqual(['a', 'b']);
+
+    await act(async () => {
+      await result.current.saveFinished();
+    });
+    expect(downloadSpy).toHaveBeenCalledWith(result.current.finished, 'out.zip');
+
+    act(() => result.current.reset());
+    expect(result.current.cancelled).toBe(false);
+    expect(result.current.finished).toEqual([]);
+  });
+
+  it('中止を受け付けてから止まるまでは、止めている途中だと分かる', async () => {
+    vi.spyOn(downloadModule, 'downloadResults').mockResolvedValue();
+    const { result } = renderHook(() => useBatchRun());
+    let finish!: () => void;
+    const convert = (f: Named) =>
+      new Promise<{ name: string; blob: Blob }>((resolve) => {
+        finish = () => resolve({ name: f.name, blob: new Blob([f.name]) });
+      });
+
+    let runPromise!: Promise<void>;
+    act(() => {
+      runPromise = result.current.run([{ name: 'a' }, { name: 'b' }], convert, { zipName: 'out.zip' });
+    });
+    expect(result.current.stopping).toBe(false);
+    act(() => result.current.cancel());
+    expect(result.current.busy).toBe(true);
+    expect(result.current.stopping).toBe(true);
+
+    finish();
+    await act(async () => {
+      await runPromise;
+    });
+    expect(result.current.stopping).toBe(false);
+  });
+
   it('downloadResults が失敗しても呼び出し側に例外を投げずエラーを公開する', async () => {
     // ZIP 生成の失敗（JSZip の動的 import 失敗・大量ファイルでのメモリ不足など）を
     // 握りつぶすと、ファイルもエラーも出ない「完全な無反応」になる。

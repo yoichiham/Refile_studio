@@ -8,12 +8,13 @@ import { withExtension } from '../../lib/filename';
 import { formatBytes } from '../../lib/format';
 import { readPdfInfo } from '../../lib/pdfInfo';
 import { describePageSelection, parsePageRange } from '../../lib/pageRange';
-import { validatePdfFile } from '../../lib/pdfValidation';
+import { PDF_LOAD_ERROR } from '../../lib/pdfErrors';
+import { PDF_ACCEPT, validatePdfFile } from '../../lib/pdfValidation';
 import { useToolHeader } from '../../app/header';
 import { useToolState } from '../../app/session';
 import { Icon } from '../../app/icons';
 import { PDF_IMAGE_FORMATS, type PdfImageFormat, type Quality, QUALITY_OPTIONS, imageFormatInfo } from './logic';
-import { PDF_LOAD_ERROR, pdfToImages } from './convert';
+import { pdfToImages } from './convert';
 
 export function PdfToImageTool() {
   const [file, setFile] = useToolState<File | null>('pdfimg.file', null);
@@ -41,7 +42,7 @@ export function PdfToImageTool() {
       .then((data) => readPdfInfo(data, 520))
       .then((info) => {
         if (cancelled) return;
-        setThumbSrc(info.firstPageThumbnail);
+        setThumbSrc(info.firstPage);
         setNumPages(info.numPages);
       })
       .catch((e: unknown) => {
@@ -107,7 +108,7 @@ export function PdfToImageTool() {
   return (
     <div className="tool-content">
       <Dropzone
-        accept="application/pdf"
+        accept={PDF_ACCEPT}
         onFiles={handleFiles}
         label="PDF をドラッグ&ドロップ、またはクリックして選択"
         selectedLabel={file ? `${file.name} ・ ${formatBytes(file.size)}` : undefined}

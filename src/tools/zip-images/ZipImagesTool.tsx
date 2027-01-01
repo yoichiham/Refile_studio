@@ -1,46 +1,39 @@
-import {
-  type FormEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorMessage } from '../../lib/components/ErrorMessage';
 import { Dropzone } from '../../lib/components/Dropzone';
 import { Loading } from '../../lib/components/Loading';
 import { downloadBlob } from '../../lib/download';
 import { partitionFiles, rejectionMessage } from '../../lib/fileIntake';
+import { MoveForm } from '../../lib/reorder/MoveForm';
+import { ThumbSizeSwitch } from '../../lib/reorder/ThumbSizeSwitch';
+import { type MoveSide, isSameOrder, moveItems } from '../../lib/reorder/logic';
+import { type ThumbnailMaker, useThumbnails } from '../../lib/reorder/useThumbnails';
+import { useThumbGrid } from '../../lib/reorder/useThumbGrid';
 import { useLatestRequest } from '../../lib/useLatestRequest';
 import { useToolHeader } from '../../app/header';
 import { useToolState } from '../../app/session';
 import { Icon } from '../../app/icons';
 import {
-  type MoveSide,
   type ZipContents,
-  isSameOrder,
   listFiles,
-  moveItems,
   outputZipName,
   parseMove,
-  pickAnchor,
   planNames,
   titleFromZipName,
   validateZipFile,
+  ZIP_ACCEPT,
 } from './logic';
 import { EpubExport } from './EpubExport';
-import { ThumbGrid, type ThumbSize } from './ThumbGrid';
-import { useZipThumbnails } from './useZipThumbnails';
+import { ThumbGrid } from './ThumbGrid';
+import { createThumbnail } from './thumbnail';
 import { ZIP_LOAD_ERROR, type ZipSession, openZip } from './zip';
 
 const BUILD_ERROR = 'ZIP の作成に失敗しました';
 const NONE: ReadonlySet<string> = new Set();
-const THUMB_SIZES: readonly { value: ThumbSize; label: string }[] = [
-  { value: 'small', label: '小' },
-  { value: 'medium', label: '中' },
-  { value: 'large', label: '大' },
-];
+const imagePaths = ({ zip }: ZipSession) => zip.images.map((image) => image.path);
+const openThumbnails = ({ zip }: ZipSession): ThumbnailMaker<string> => ({
+  make: async (path) => createThumbnail(await zip.readImage(path)),
+});
 
 /** 「150 枚の画像 ・ 画像以外の 1 件はそのまま残します（readme.txt）」 */
 function contentsSummary({ images, others }: ZipContents): string {
@@ -57,57 +50,21 @@ export function ZipImagesTool() {
     'zipImages.history',
     [],
   );
-  const [thumbSize, setThumbSize] = useToolState<ThumbSize>('zipImages.thumbSize', 'medium');
   const [epubTitle, setEpubTitle] = useToolState('zipImages.epubTitle', '');
   const [epubOpen, setEpubOpen] = useState(false);
-  const [source, setSource] = useState('');
-  const [target, setTarget] = useState('');
-  const [side, setSide] = useState<MoveSide>('after');
+  // 別の ZIP を開いたら、番号の入力欄を空に戻すための数
+  const [openCount, setOpenCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(NONE);
-  // 番号で動かすたびに増やし、動いた画像までスクロールさせる
-  const [scrollRequest, setScrollRequest] = useState(0);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const controlsRef = useRef<HTMLDivElement>(null);
-  // 表示サイズを変えても同じ位置に残すカードと、その画面上の位置
-  const anchorRef = useRef<{ card: Element; top: number } | null>(null);
+  const { size, changeSize, gridRef, controlsRef, scrollToMoved } = useThumbGrid('zipImages.thumbSize');
   const { begin, isCurrent, invalidate } = useLatestRequest();
-  const thumbs = useZipThumbnails(session);
+  useThumbnails(session, imagePaths, openThumbnails);
 
   // ツールを離れたら読み込みを捨てる。戻ってから始めた作業を、古い結果で上書きしないため
   useEffect(() => invalidate, [invalidate]);
-
-  useEffect(() => {
-    if (scrollRequest === 0) return;
-    const moved = gridRef.current?.querySelector('.is-moved');
-    // jsdom には scrollIntoView がない
-    moved?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-  }, [scrollRequest]);
-
-  // 列数と高さが変わると見ていた場所を見失うため、同じカードを元の位置に戻す
-  useLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    if (anchor) window.scrollBy(0, anchor.card.getBoundingClientRect().top - anchor.top);
-  }, [thumbSize]);
-
-  const changeThumbSize = (size: ThumbSize) => {
-    if (size === thumbSize) return;
-    const viewTop = Math.max(0, controlsRef.current?.getBoundingClientRect().bottom ?? 0);
-    const cards = [...(gridRef.current?.querySelectorAll('.thumb') ?? [])];
-    const rects = cards.map((card) => card.getBoundingClientRect());
-    // 前回と同じカードを優先する。毎回選び直すと、切り替えるたびに少しずつずれるため
-    const preferred = [
-      ...cards.flatMap((card, i) => (card.classList.contains('is-moved') ? [i] : [])),
-      ...(anchorRef.current ? [cards.indexOf(anchorRef.current.card)] : []),
-    ];
-    const index = pickAnchor(rects, preferred, viewTop, window.innerHeight);
-    anchorRef.current =
-      index === -1 ? null : { card: cards[index], top: Math.max(rects[index].top, viewTop) };
-    setThumbSize(size);
-  };
 
   const order = history[history.length - 1];
   const plan = useMemo(
@@ -129,8 +86,7 @@ export function ZipImagesTool() {
       setSession({ fileName: file.name, zip, thumbs: new Map() });
       setHistory([zip.images.map((image) => image.path)]);
       setEpubTitle(titleFromZipName(file.name));
-      setSource('');
-      setTarget('');
+      setOpenCount((n) => n + 1);
       setStatus('');
       setHighlighted(NONE);
     } catch (e) {
@@ -147,8 +103,7 @@ export function ZipImagesTool() {
     setHighlighted(NONE);
   }, []);
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const handleMove = (source: string, target: string, side: MoveSide) => {
     if (!session) return;
     clearFeedback();
     const move = parseMove(source, target, session.zip.images);
@@ -163,9 +118,9 @@ export function ZipImagesTool() {
     }
     setHistory((prev) => [...prev, next]);
     setHighlighted(new Set(move.moved));
-    setScrollRequest((n) => n + 1);
+    scrollToMoved();
     const sideLabel = side === 'after' ? '後ろ' : '前';
-    setStatus(`${source.trim()} を ${target.trim()} の${sideLabel}へ移動しました`);
+    setStatus(`${source} を ${target} の${sideLabel}へ移動しました`);
   };
 
   const handleCardMove = useCallback(
@@ -216,7 +171,7 @@ export function ZipImagesTool() {
   return (
     <div className="tool-content">
       <Dropzone
-        accept=".zip"
+        accept={ZIP_ACCEPT}
         onFiles={handleFiles}
         icon="zip-images"
         label="ZIP をドラッグ&ドロップ、またはクリックして選択"
@@ -236,72 +191,32 @@ export function ZipImagesTool() {
               : 'ファイル名に番号がないため、ドラッグか ←→ で動かしてください'}
           </p>
           {/* 100 枚を超えると縦に長くなるため、操作と結果の表示は常に見える位置に固定する */}
-          <div className="zip-controls" ref={controlsRef}>
-            <form className="move-form" onSubmit={handleSubmit}>
-              <input
-                type="text"
-                aria-label="動かす画像の番号"
-                placeholder="例: 100"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                disabled={!hasNumbers}
-              />
-              を
-              <input
-                type="text"
-                aria-label="移動先の番号"
-                placeholder="例: 119"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                disabled={!hasNumbers}
-              />
-              の
-              <select
-                aria-label="前か後ろか"
-                value={side}
-                onChange={(e) => setSide(e.target.value as MoveSide)}
-                disabled={!hasNumbers}
+          <div className="sticky-controls" ref={controlsRef}>
+            <MoveForm
+              key={openCount}
+              noun="画像"
+              examples={['100', '119']}
+              disabled={!hasNumbers}
+              onMove={handleMove}
+            >
+              <ThumbSizeSwitch label="画像の表示サイズ" size={size} onChange={changeSize} />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={undo}
+                disabled={history.length <= 1}
               >
-                <option value="after">後ろ</option>
-                <option value="before">前</option>
-              </select>
-              へ
-              <button type="submit" className="btn" disabled={!source.trim() || !target.trim()}>
-                移動
+                1つ戻す
               </button>
-              <span className="move-form-end">
-                <span className="segmented" role="group" aria-label="画像の表示サイズ">
-                  <span className="move-form-label">表示</span>
-                  {THUMB_SIZES.map(({ value, label }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`seg${thumbSize === value ? ' is-active' : ''}`}
-                      aria-pressed={thumbSize === value}
-                      onClick={() => changeThumbSize(value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={undo}
-                  disabled={history.length <= 1}
-                >
-                  1つ戻す
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={reset}
-                  disabled={unchanged}
-                >
-                  最初の並びに戻す
-                </button>
-              </span>
-            </form>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={reset}
+                disabled={unchanged}
+              >
+                最初の並びに戻す
+              </button>
+            </MoveForm>
 
             {status && (
               <p className="field-note" role="status">
@@ -316,14 +231,14 @@ export function ZipImagesTool() {
               images={session.zip.images}
               order={order}
               names={plan.names}
-              thumbs={thumbs}
+              thumbs={session.thumbs}
               highlighted={highlighted}
-              size={thumbSize}
+              size={size}
               onMove={handleCardMove}
             />
           </div>
 
-          <div className="zip-footer">
+          <div className="sticky-footer">
             {epubOpen && (
               <EpubExport
                 session={session}

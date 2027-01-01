@@ -1,5 +1,7 @@
-import { act, renderHook } from '@testing-library/react';
+import { StrictMode, useEffect } from 'react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { handOver } from './handOver';
 import { useDropzone } from './useDropzone';
 
 function dragEvent(files: File[] = []) {
@@ -38,5 +40,20 @@ describe('useDropzone', () => {
     const { result } = renderHook(() => useDropzone(onFiles));
     act(() => result.current.dropzoneProps.onDrop(dragEvent([])));
     expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  it('開発時は画面が2度用意される。1度目の片付けで読み込みを捨てられないよう、2度目で受け取る', async () => {
+    const file = new File(['x'], 'a.png', { type: 'image/png' });
+    const log: unknown[] = [];
+    handOver([file]);
+    renderHook(
+      () => {
+        useDropzone((files) => log.push(files));
+        useEffect(() => () => void log.push('片付け'), []);
+      },
+      { wrapper: StrictMode },
+    );
+    await waitFor(() => expect(log).toContainEqual([file]));
+    expect(log).toEqual(['片付け', [file]]);
   });
 });

@@ -9,6 +9,12 @@ import { PdfMergeTool } from './pdf-merge/PdfMergeTool';
 import { PdfPagesTool } from './pdf-pages/PdfPagesTool';
 import { AudioConvert } from './audio/AudioConvert';
 import type { IconName } from '../app/icons';
+import { PDF_ACCEPT } from '../lib/pdfValidation';
+import { IMAGE_ACCEPT } from '../lib/validation';
+import { AUDIO_INPUT_EXTENSIONS } from './audio/logic';
+import { HEIC_EXTENSIONS } from './heic/logic';
+import { MARKDOWN_ACCEPT } from './md-to-pdf/mdFile';
+import { ZIP_ACCEPT } from './zip-images/logic';
 
 export interface ToolGroupDef {
   id: ToolGroup;
@@ -33,6 +39,7 @@ export const tools: ToolDefinition[] = [
     title: 'Markdown',
     description: 'Markdown を編集し、.md または PDF として書き出します。',
     icon: 'markdown',
+    accept: MARKDOWN_ACCEPT,
     group: 'text',
     component: MarkdownTool,
   },
@@ -41,6 +48,7 @@ export const tools: ToolDefinition[] = [
     title: '画像変換',
     description: 'リサイズ・フォーマット変換、複数画像の PDF 化を行います。',
     icon: 'convert',
+    accept: IMAGE_ACCEPT,
     group: 'image',
     component: ImageTool,
   },
@@ -49,6 +57,7 @@ export const tools: ToolDefinition[] = [
     title: 'HEIC 変換',
     description: 'iPhone の HEIC / HEIF 写真を JPEG\u00a0/ PNG に変換します。',
     icon: 'heic',
+    accept: HEIC_EXTENSIONS.join(','),
     group: 'image',
     component: HeicConvert,
   },
@@ -57,6 +66,7 @@ export const tools: ToolDefinition[] = [
     title: 'ZIP 画像並び替え',
     description: 'ZIP の中の連番画像を並び替え、名前を付け直して書き出します。',
     icon: 'zip-images',
+    accept: ZIP_ACCEPT,
     group: 'image',
     component: ZipImagesTool,
   },
@@ -65,6 +75,7 @@ export const tools: ToolDefinition[] = [
     title: 'ZIP → EPUB 変換',
     description: '漫画などの画像が入った ZIP を、右開きで読める EPUB に変換します。',
     icon: 'zip-to-epub',
+    accept: ZIP_ACCEPT,
     group: 'image',
     component: ZipToEpubTool,
   },
@@ -73,14 +84,16 @@ export const tools: ToolDefinition[] = [
     title: 'オーディオ変換',
     description: '音声ファイル（FLAC / WAV など）を MP3\u00a0/ WAV に変換します。',
     icon: 'audio',
+    accept: AUDIO_INPUT_EXTENSIONS.join(','),
     group: 'audio',
     component: AudioConvert,
   },
   {
     id: 'pdf-to-image',
     title: 'PDF → 画像',
-    description: 'PDF の各ページを JPEG 画像に変換します。',
+    description: 'PDF の各ページを JPEG\u00a0/ PNG に変換します。',
     icon: 'pdf-to-image',
+    accept: PDF_ACCEPT,
     group: 'pdf',
     component: PdfToImageTool,
   },
@@ -89,14 +102,16 @@ export const tools: ToolDefinition[] = [
     title: 'PDF 結合',
     description: '複数の PDF を1つに結合します。',
     icon: 'merge',
+    accept: PDF_ACCEPT,
     group: 'pdf',
     component: PdfMergeTool,
   },
   {
     id: 'pdf-pages',
     title: 'PDF ページ操作',
-    description: 'PDF のページを並べ替え・削除・抽出します。',
+    description: 'PDF のページを並べ替え・回転・削除・抽出します。',
     icon: 'pages',
+    accept: PDF_ACCEPT,
     group: 'pdf',
     component: PdfPagesTool,
   },

@@ -3,28 +3,36 @@ import {
   applySelection,
   combineRotation,
   initialOrder,
-  movePage,
   pagePdfName,
-  removeAt,
+  parsePageMove,
   rotateBy,
 } from './logic';
 
-describe('movePage', () => {
-  it('上へ移動する', () => {
-    expect(movePage([1, 2, 3], 1, -1)).toEqual([2, 1, 3]);
-  });
-  it('下へ移動する', () => {
-    expect(movePage([1, 2, 3], 1, 1)).toEqual([1, 3, 2]);
-  });
-  it('範囲外への移動はそのまま', () => {
-    expect(movePage([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
-    expect(movePage([1, 2, 3], 2, 1)).toEqual([1, 2, 3]);
-  });
-});
+describe('parsePageMove', () => {
+  const order = [3, 1, 2, 5]; // 4 は削除済み
+  const parse = (source: string, target: string) => parsePageMove(source, target, order, 5);
 
-describe('removeAt', () => {
-  it('指定位置を削除する', () => {
-    expect(removeAt([1, 2, 3], 1)).toEqual([1, 3]);
+  it('元のページ番号で、単独・範囲・カンマ・全角を受け付ける', () => {
+    expect(parse('5', '1')).toEqual({ moved: [5], target: 1 });
+    expect(parse('1-2', '５')).toEqual({ moved: [1, 2], target: 5 });
+    expect(parse('1，3', '5')).toEqual({ moved: [1, 3], target: 5 });
+  });
+
+  it('番号として読めなければ、例を示す', () => {
+    for (const bad of ['', 'a', '3-1', '1 2', '1-99999999']) {
+      expect(parse(bad, '5')).toEqual({ error: 'ページの指定が正しくありません（例: 30 または 30-32）' });
+    }
+    expect(parse('1', '2-3')).toEqual({ error: 'ページの指定が正しくありません（例: 30 または 30-32）' });
+  });
+
+  it('ないページと、削除したページを区別して知らせる', () => {
+    expect(parse('9', '1')).toEqual({ error: '9 ページはありません（全 5 ページ）' });
+    expect(parse('1-4', '5')).toEqual({ error: '4 ページは削除されています' });
+    expect(parse('1', '4')).toEqual({ error: '4 ページは削除されています' });
+  });
+
+  it('移動先が動かすページに含まれるとエラー', () => {
+    expect(parse('1-3', '2')).toEqual({ error: '移動先には、動かすページ以外を指定してください' });
   });
 });
 

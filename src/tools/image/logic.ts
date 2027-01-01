@@ -1,6 +1,7 @@
 import { isValidDimension } from '../../lib/validation';
 
-export const INVALID_SIZE_ERROR = '正しいサイズを指定してください';
+export const INVALID_SIZE_ERROR = '正しいサイズを指定してください（幅・高さとも 1〜9999px）';
+export const LONG_EDGE_ERROR = '長辺は 1〜9999 の数字で指定してください';
 
 /** リサイズのパーセントプリセット。 */
 export const PERCENT_PRESETS = [25, 50, 75, 100, 150, 200] as const;
@@ -9,6 +10,12 @@ export const PERCENT_PRESETS = [25, 50, 75, 100, 150, 200] as const;
 export const MAX_IMAGE_BATCH = 50;
 
 export type OutputFormat = 'png' | 'jpeg' | 'webp';
+
+export const FORMATS: readonly { value: OutputFormat; label: string }[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'jpeg', label: 'JPEG' },
+  { value: 'webp', label: 'WebP' },
+];
 
 export interface FormatInfo {
   mime: string;
@@ -31,6 +38,14 @@ export function formatFromMime(mime: string): OutputFormat {
   if (mime === 'image/jpeg') return 'jpeg';
   if (mime === 'image/webp') return 'webp';
   return 'png';
+}
+
+/** まとめて変換するときの形式。'same' は画像ごとに元と同じ形式。 */
+export type BatchFormat = 'same' | OutputFormat;
+
+/** 実際に書き出す形式を決める。書き出せない GIF と BMP は、劣化しない PNG にする。 */
+export function resolveFormat(choice: BatchFormat, mime: string): OutputFormat {
+  return choice === 'same' ? formatFromMime(mime) : choice;
 }
 
 /**
@@ -63,8 +78,13 @@ export function scaleDimensions(
 
 export type BatchResizeSpec =
   | { kind: 'percent'; percent: number }
-  | { kind: 'longEdge'; px: number }
-  | { kind: 'none' };
+  | { kind: 'longEdge'; px: number };
+
+/** 長辺の入力を数値にする。空や範囲外は null。 */
+export function parseLongEdge(input: string): number | null {
+  const px = input.trim() === '' ? NaN : Number(input);
+  return isValidDimension(px) ? px : null;
+}
 
 /**
  * 一括変換用の目標寸法を求める（縦横比の異なる画像群に安全に適用できる指定方法のみ）。
@@ -76,7 +96,6 @@ export function batchTargetSize(
   spec: BatchResizeSpec,
 ): { width: number; height: number } {
   if (spec.kind === 'percent') return scaleDimensions(origWidth, origHeight, spec.percent);
-  if (spec.kind === 'none') return { width: origWidth, height: origHeight };
   const longEdge = Math.max(origWidth, origHeight);
   if (spec.px >= longEdge) return { width: origWidth, height: origHeight };
   const scale = spec.px / longEdge;
@@ -157,4 +176,9 @@ export async function findQualityForMaxSize(
     }
   }
   return best;
+}
+
+/** 0〜1 の品質を、画面の 1〜100 に直す。切り上げると上限の容量を超えうるため、端数は捨てる。 */
+export function qualityToPercent(quality: number): number {
+  return Math.floor(quality * 100);
 }

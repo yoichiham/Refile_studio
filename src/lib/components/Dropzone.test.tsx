@@ -1,26 +1,26 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
 import { Dropzone } from './Dropzone';
 
-const clearButton = () => screen.queryByRole('button', { name: '選択を解除' });
-
-describe('Dropzone', () => {
-  it('選択を解除しても、ファイル選択の画面は開かない', () => {
-    const onClear = vi.fn();
-    render(<Dropzone onFiles={vi.fn()} selectedLabel="写真.jpg" onClear={onClear} />);
-    const openPicker = vi.spyOn(document.querySelector('input')!, 'click');
-    fireEvent.click(clearButton()!);
-    expect(onClear).toHaveBeenCalledOnce();
-    expect(openPicker).not.toHaveBeenCalled();
+const NOTE = 'このツールで一度に開けるのは1ファイルです。';
+const file = (name: string) => new File(['a'], name);
+const drop = (...files: File[]) =>
+  act(() => {
+    fireEvent.drop(document.querySelector('.dropzone')!, { dataTransfer: { files } });
   });
 
-  it('選ぶ前は「選択を解除」を出さない', () => {
-    render(<Dropzone onFiles={vi.fn()} onClear={vi.fn()} />);
-    expect(clearButton()).toBeNull();
-  });
+it('1ファイルずつのツールに複数を落としたら、1つだけ開くことを知らせる', () => {
+  const onFiles = vi.fn();
+  render(<Dropzone onFiles={onFiles} />);
+  drop(file('a.pdf'), file('b.pdf'));
+  expect(screen.getByText(NOTE)).toBeInTheDocument();
+  drop(file('c.pdf'));
+  expect(screen.queryByText(NOTE)).toBeNull();
+  expect(onFiles).toHaveBeenCalledTimes(2);
+});
 
-  it('処理中は選択を解除できない', () => {
-    render(<Dropzone onFiles={vi.fn()} selectedLabel="1巻.zip" onClear={vi.fn()} clearDisabled />);
-    expect(clearButton()).toBeDisabled();
-  });
+it('複数を扱えるツールでは、何も出さない', () => {
+  render(<Dropzone multiple onFiles={vi.fn()} />);
+  drop(file('a.pdf'), file('b.pdf'));
+  expect(screen.queryByText(NOTE)).toBeNull();
 });
