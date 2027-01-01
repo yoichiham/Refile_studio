@@ -445,6 +445,25 @@ button {
   background: var(--bg);
 }
 
+/* 知らせと、その答えのボタンを並べる帯 */
+.notice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notice-bar span {
+  flex: 1 1 240px;
+}
+
+.update-notice {
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+  font-size: 13.5px;
+}
+
 /* ============ Home ============ */
 .home {
   max-width: 1056px;
@@ -460,6 +479,7 @@ button {
   color: var(--text-muted);
   margin: 0 0 28px;
 }
+
 
 .home-section {
   margin-bottom: 28px;
@@ -483,8 +503,12 @@ button {
 
 .tool-card {
   display: flex;
+  align-items: flex-start;
   gap: 12px;
   padding: 16px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   text-decoration: none;
@@ -506,6 +530,11 @@ button {
   display: flex;
   align-items: flex-start;
   color: var(--accent-text);
+}
+
+.tool-card-title,
+.tool-card-desc {
+  display: block;
 }
 
 .tool-card-title {
@@ -608,6 +637,23 @@ button {
   border-color: var(--teal);
   background: var(--teal-soft);
   color: var(--text);
+}
+
+/* ホームでは1行にして、ツールの一覧を上に寄せる */
+.home .dropzone-row {
+  margin-bottom: 28px;
+}
+
+.home .dropzone:not(.has-file) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 64px;
+  padding: 14px 20px;
+}
+
+.home .dropzone:not(.has-file) .dropzone-hint {
+  margin: 0;
 }
 
 .dropzone.is-over {
@@ -826,6 +872,11 @@ input[type='range'] {
 }
 
 /* ---------- Size comparison ---------- */
+/* 設定を変えた直後の、まだ古い結果 */
+[aria-busy='true'] {
+  opacity: 0.55;
+}
+
 .compare {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1201,6 +1252,46 @@ input[type='range'] {
   cursor: not-allowed;
 }
 
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+
+.list-controls .field-note {
+  margin: 0;
+}
+
+/* ドラッグで並び替えられる一覧。挿入位置は、行と行の隙間（6px）の中央に線で示す */
+.file-list.is-sortable li {
+  position: relative;
+}
+
+.file-list li[draggable='true'] {
+  cursor: grab;
+}
+
+.file-list li.is-drop-before::before,
+.file-list li.is-drop-after::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.file-list li.is-drop-before::before {
+  top: -6px;
+}
+
+.file-list li.is-drop-after::before {
+  bottom: -6px;
+}
+
 .batch-status {
   font-size: 12px;
   color: var(--text-muted);
@@ -1275,7 +1366,7 @@ input[type='range'] {
   max-height: calc(var(--thumb-size) - 18px);
 }
 
-/* ZIP 画像並び替え：表示サイズの切り替え（小は既定の 130px） */
+/* 表示サイズの切り替え（小は、ZIP の画像が 130px、PDF のページが 168px） */
 .thumb-grid.is-medium {
   --thumb-size: 220px;
 }
@@ -1333,7 +1424,7 @@ input[type='range'] {
   margin-top: 12px;
 }
 
-/* ZIP 画像並び替え：カード自体をつかんで動かす */
+/* カード自体をつかんで動かす */
 .thumb[draggable='true'] {
   position: relative;
   cursor: grab;
@@ -1382,38 +1473,33 @@ input[type='range'] {
   font-size: 12px;
 }
 
-/* 100 枚を超えると縦に長くなるため、移動の操作は上に、ダウンロードは下に固定する */
-.zip-controls {
+/* ZIP 画像並び替えと PDF ページ操作：枚数が多いと縦に長くなるため、
+   移動の操作は上に、ダウンロードは下に固定する */
+.sticky-controls {
   padding: 10px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
-.zip-controls .field-note {
+.sticky-controls .field-note {
   margin: 8px 0 0;
 }
 
-/* PDF ページ操作：下のページを消しても「1つ戻す」に手が届くように固定する */
-.page-controls {
+.status-line {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 2px 14px;
 }
 
-.zip-footer {
+.sticky-footer {
   padding: 12px 0;
   background: var(--bg);
   border-top: 1px solid var(--border);
 }
 
-.zip-footer .btn-row,
-.zip-footer .field-note,
-.zip-footer .loading {
+.sticky-footer .btn-row,
+.sticky-footer .field-note,
+.sticky-footer .loading {
   margin: 0;
 }
 
@@ -1430,19 +1516,17 @@ input[type='range'] {
 
 /* 画面が小さいと、固定した操作欄が縦に伸びて画像を隠すため、余裕があるときだけ固定する */
 @media (min-width: 740px) and (min-height: 560px) {
-  .zip-controls,
-  .page-controls,
-  .zip-footer {
+  .sticky-controls,
+  .sticky-footer {
     position: sticky;
     z-index: 5;
   }
 
-  .zip-controls,
-  .page-controls {
+  .sticky-controls {
     top: var(--topbar-h);
   }
 
-  .zip-footer {
+  .sticky-footer {
     bottom: 0;
   }
 }
@@ -1696,6 +1780,7 @@ input[type='range'] {
 
 /* ---------- Markdown preview ---------- */
 .md-split {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
@@ -1709,7 +1794,6 @@ input[type='range'] {
 }
 
 .md-editor {
-  position: relative;
   height: 100%;
   min-height: 0;
 }
@@ -1747,6 +1831,14 @@ input[type='range'] {
   padding: 20px 26px;
   height: 100%;
   overflow: auto;
+}
+
+.md-preview img {
+  max-width: 100%;
+}
+
+.md-image-note {
+  color: var(--text-muted);
 }
 
 .md-preview h1 {

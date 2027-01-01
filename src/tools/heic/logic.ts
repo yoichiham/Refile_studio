@@ -3,6 +3,7 @@ export type HeicOutputFormat = 'jpeg' | 'png';
 export const HEIC_TYPE_ERROR = 'HEIC / HEIF ファイルを選択してください';
 export const HEIC_SIZE_ERROR = 'ファイルサイズは50MB以下にしてください';
 export const HEIC_CONVERT_ERROR = 'HEIC ファイルを変換できませんでした';
+export const HEIC_TIMEOUT_ERROR = '時間がかかりすぎたため、変換を打ち切りました';
 
 /** HEIC の最大サイズ = 50MB（ちょうどは許可、超過はエラー）。 */
 export const MAX_HEIC_BYTES = 50 * 1024 * 1024;

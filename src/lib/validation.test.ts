@@ -20,7 +20,7 @@ describe('isBlank', () => {
 });
 
 describe('isWithinSize', () => {
-  it('上限ちょうど（10MB）は許可', () => {
+  it('上限ちょうど（50MB）は許可', () => {
     expect(isWithinSize(MAX_IMAGE_BYTES, MAX_IMAGE_BYTES)).toBe(true);
   });
   it('上限を 1 バイトでも超えたら拒否', () => {
@@ -59,12 +59,13 @@ describe('validateImageFile', () => {
       '対応していないファイル形式です',
     );
   });
-  it('10MB 超はサイズエラー', () => {
+  it('50MB 超はサイズエラー', () => {
+    expect(MAX_IMAGE_BYTES).toBe(50 * 1024 * 1024);
     expect(validateImageFile({ type: 'image/png', size: MAX_IMAGE_BYTES + 1 })).toBe(
-      'ファイルサイズは10MB以下にしてください',
+      'ファイルサイズは50MB以下にしてください',
     );
   });
-  it('10MB ちょうどの許可形式は null（エラーなし）', () => {
+  it('50MB ちょうどの許可形式は null（エラーなし）', () => {
     expect(validateImageFile({ type: 'image/jpeg', size: MAX_IMAGE_BYTES })).toBeNull();
   });
 });

@@ -6,9 +6,10 @@ export const IMAGE_INPUT_TYPES = [
   'image/gif',
   'image/bmp',
 ];
+export const IMAGE_ACCEPT = IMAGE_INPUT_TYPES.join(',');
 
-/** 画像の最大サイズ = 10MB（10MB ちょうどは許可、超過はエラー） */
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** 画像の最大サイズ = 50MB（50MB ちょうどは許可、超過はエラー） */
+export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 
 /** 寸法の上限（10000px 以上はエラー＝最大は 9999px） */
 export const MAX_DIMENSION = 9999;
@@ -41,7 +42,7 @@ export function validateImageFile(file: { type: string; size: number }): string 
     return '対応していないファイル形式です';
   }
   if (!isWithinSize(file.size, MAX_IMAGE_BYTES)) {
-    return 'ファイルサイズは10MB以下にしてください';
+    return 'ファイルサイズは50MB以下にしてください';
   }
   return null;
 }

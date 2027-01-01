@@ -5,6 +5,7 @@ import { useHeaderState } from './header';
 import { Icon, type IconName } from './icons';
 import { useTheme } from './theme';
 import { type ThemeMode, themeLabel } from './themeLogic';
+import { UpdateNotice } from './UpdateNotice';
 
 const THEME_ICON: Record<ThemeMode, IconName> = {
   system: 'monitor',
@@ -102,6 +103,7 @@ export function Layout() {
           </div>
           <div className="topbar-actions">{header?.actions}</div>
         </header>
+        {import.meta.env.PROD && <UpdateNotice />}
         <main className="main">
           <Outlet />
         </main>

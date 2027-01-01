@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { type MoveSide, moveItems } from '../../lib/reorder/logic';
 import {
-  type MoveSide,
   type ZipContents,
   type ZipImage,
   classifyEntries,
-  dropSide,
-  moveItems,
   outputZipName,
   parseMove,
-  pickAnchor,
   planNames,
   validateZipFile,
   listFiles,
@@ -165,20 +162,6 @@ describe('parseMove', () => {
   });
 });
 
-describe('moveItems', () => {
-  const order = ['a', 'b', 'c', 'd', 'e'];
-  it('前後どちらの方向にも動かせる', () => {
-    expect(moveItems(order, ['b'], 'd', 'after')).toEqual(['a', 'c', 'd', 'b', 'e']);
-    expect(moveItems(order, ['d'], 'b', 'before')).toEqual(['a', 'd', 'b', 'c', 'e']);
-  });
-  it('複数枚は今の並び順のまま動く', () => {
-    expect(moveItems(['c', 'a', 'b', 'd'], ['a', 'c'], 'd', 'after')).toEqual(['b', 'd', 'c', 'a']);
-  });
-  it('並びが変わらなければ同じ配列を返す', () => {
-    expect(moveItems(order, ['b'], 'a', 'after')).toBe(order);
-  });
-});
-
 describe('planNames', () => {
   const rename = (images: ZipImage[], moved: string[], target: string, side: MoveSide = 'after') =>
     planNames(images, moveItems(paths(images), moved, target, side));
@@ -220,35 +203,6 @@ describe('planNames', () => {
 it('outputZipName', () => {
   expect(outputZipName('漫画 第1巻.zip')).toBe('漫画 第1巻_並び替え.zip');
   expect(outputZipName('A.ZIP')).toBe('A_並び替え.zip');
-});
-
-it('dropSide は左半分なら前、右半分なら後ろ', () => {
-  const rect = { left: 100, width: 50 };
-  expect(dropSide(124, rect)).toBe('before');
-  expect(dropSide(125, rect)).toBe('after');
-});
-
-describe('pickAnchor', () => {
-  const card = (top: number) => ({ top, bottom: top + 200 });
-
-  it('半分以上見えている最初のカードを選ぶ', () => {
-    expect(pickAnchor([card(-250), card(-50), card(150)], [], 60, 800)).toBe(2);
-    expect(pickAnchor([card(-250), card(0), card(200)], [], 60, 800)).toBe(1);
-  });
-
-  it('優先するカードが見えていれば、指定した順に選ぶ', () => {
-    expect(pickAnchor([card(100), card(300), card(500)], [2, 1], 60, 800)).toBe(2);
-  });
-
-  it('優先するカードが画面の外なら、次の候補か見えている最初のカードを選ぶ', () => {
-    expect(pickAnchor([card(-300), card(100), card(300)], [0, 2], 60, 800)).toBe(2);
-    expect(pickAnchor([card(100), card(300), card(900)], [2, -1], 60, 800)).toBe(0);
-  });
-
-  it('どれも見えていなければ -1', () => {
-    expect(pickAnchor([card(900), card(1100)], [0], 60, 800)).toBe(-1);
-    expect(pickAnchor([], [], 60, 800)).toBe(-1);
-  });
 });
 
 describe('listFiles', () => {

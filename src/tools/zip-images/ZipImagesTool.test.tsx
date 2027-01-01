@@ -361,7 +361,7 @@ describe('表示サイズ', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
-        if (this.matches('.zip-controls')) return new DOMRect(0, 0, 0, 60);
+        if (this.matches('.sticky-controls')) return new DOMRect(0, 0, 0, 60);
         if (!this.matches('.thumb')) return new DOMRect();
         const index = [...this.parentElement!.children].indexOf(this);
         const [columns, height] = grid().classList.contains('is-large') ? [1, 400] : [2, 200];

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 
-// jsdom の Blob には arrayBuffer() がない（ブラウザにはある）ため、FileReader で補う
+// jsdom の Blob には arrayBuffer() と text() がない（ブラウザにはある）ため、FileReader で補う
 Blob.prototype.arrayBuffer ??= function (this: Blob) {
   return new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
@@ -8,4 +8,7 @@ Blob.prototype.arrayBuffer ??= function (this: Blob) {
     reader.onerror = () => reject(reader.error);
     reader.readAsArrayBuffer(this);
   });
+};
+Blob.prototype.text ??= async function (this: Blob) {
+  return new TextDecoder().decode(await this.arrayBuffer());
 };

@@ -1,17 +1,33 @@
+import { parseNumbers } from '../../lib/reorder/logic';
+
 export const EMPTY_SELECTION_ERROR = 'ページを1つ以上残してください';
 
-/** 配列内の要素を delta だけ移動した新配列を返す（範囲外はそのまま）。 */
-export function movePage(order: number[], index: number, delta: number): number[] {
-  const target = index + delta;
-  if (target < 0 || target >= order.length) return order;
-  const next = [...order];
-  [next[index], next[target]] = [next[target], next[index]];
-  return next;
-}
+export const PAGE_FORMAT_ERROR = 'ページの指定が正しくありません（例: 30 または 30-32）';
+export const TARGET_IN_MOVED_ERROR = '移動先には、動かすページ以外を指定してください';
 
-/** 指定位置を取り除いた新配列を返す。 */
-export function removeAt(order: number[], index: number): number[] {
-  return order.filter((_, i) => i !== index);
+/** 番号として読む上限。「1-99999999」のような打ち間違いで、巨大な範囲を作らないため */
+const MAX_PAGE_NUMBER = 99_999;
+
+/**
+ * 「30-32 ページを 2 ページの後ろへ」の入力を解釈する。番号は常に元のページ番号を指す
+ * （今の位置で数えると、続けて動かしたときに番号がずれて別のページが動くため）。
+ */
+export function parsePageMove(
+  source: string,
+  target: string,
+  order: readonly number[],
+  totalPages: number,
+): { moved: number[]; target: number } | { error: string } {
+  const moved = parseNumbers(source, MAX_PAGE_NUMBER, 1);
+  const to = parseNumbers(target, MAX_PAGE_NUMBER, 1);
+  if (!moved || !to || to.length !== 1) return { error: PAGE_FORMAT_ERROR };
+  const all = [...moved, ...to];
+  const outside = all.find((n) => n > totalPages);
+  if (outside !== undefined) return { error: `${outside} ページはありません（全 ${totalPages} ページ）` };
+  const removed = all.find((n) => !order.includes(n));
+  if (removed !== undefined) return { error: `${removed} ページは削除されています` };
+  if (moved.includes(to[0])) return { error: TARGET_IN_MOVED_ERROR };
+  return { moved, target: to[0] };
 }
 
 /** 個別分割時のページ PDF 名（総数の桁でゼロ埋め）。 */
@@ -42,7 +58,7 @@ export function initialOrder(totalPages: number): number[] {
 }
 
 /** order の並び順を保ったまま、selected に含まれるページ番号だけを残す。 */
-export function applySelection(order: number[], selected: readonly number[]): number[] {
+export function applySelection(order: readonly number[], selected: readonly number[]): number[] {
   const selectedSet = new Set(selected);
   return order.filter((n) => selectedSet.has(n));
 }

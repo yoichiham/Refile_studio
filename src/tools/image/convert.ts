@@ -1,5 +1,13 @@
-import { canvasToBlob, drawToCanvas, loadImageElement } from '../../lib/image';
+import { canvasToBlob, drawToCanvas, loadImageElement, releaseCanvas } from '../../lib/image';
+import { readPhotoInfo, withTakenAt } from '../../lib/photo/exif';
 import { type CropRect, type OutputFormat, formatInfo } from './logic';
+
+/** 読み込み済みの画像と、変換後に引き継ぐ情報。 */
+export interface SourceImage {
+  element: HTMLImageElement;
+  /** 撮影日時。なければ null */
+  takenAt: string | null;
+}
 
 export interface ImageConvertSpec {
   width: number;
@@ -18,25 +26,25 @@ export interface ImageConvertResult {
   height: number;
 }
 
-/** 読み込み済み画像を指定仕様でエンコードする。呼び出し元は blob と ext が必ず対応する保証を得る。 */
-export async function convertLoadedImage(
-  img: HTMLImageElement,
-  spec: ImageConvertSpec,
-): Promise<ImageConvertResult> {
-  const info = formatInfo(spec.format);
-  const canvas = drawToCanvas(
-    img,
-    spec.width,
-    spec.height,
-    spec.format === 'jpeg' ? '#ffffff' : undefined,
-    spec.cropRect,
-  );
-  const blob = await canvasToBlob(canvas, info.mime, spec.format === 'png' ? undefined : spec.quality / 100);
-  return { blob, ext: info.ext, mime: info.mime, width: spec.width, height: spec.height };
+export async function loadSourceImage(file: File): Promise<SourceImage> {
+  const element = await loadImageElement(file);
+  const { takenAt } = readPhotoInfo(new Uint8Array(await file.arrayBuffer()));
+  return { element, takenAt };
 }
 
-/** File を読み込んでから指定仕様でエンコードする（一括変換で1ファイルずつ呼ぶ用途）。 */
-export async function convertImageFile(file: File, spec: ImageConvertSpec): Promise<ImageConvertResult> {
-  const img = await loadImageElement(file);
-  return convertLoadedImage(img, spec);
+/**
+ * 読み込み済みの画像を、指定した仕様で書き出す。blob と ext は必ず対応する。
+ * 撮影日時だけを引き継ぐ（位置情報などは残さない）。
+ */
+export async function convertImage(
+  { element, takenAt }: SourceImage,
+  spec: ImageConvertSpec,
+): Promise<ImageConvertResult> {
+  const { mime, ext } = formatInfo(spec.format);
+  const background = spec.format === 'jpeg' ? '#ffffff' : undefined;
+  const canvas = drawToCanvas(element, spec.width, spec.height, background, spec.cropRect);
+  const encoded = await canvasToBlob(canvas, mime, spec.format === 'png' ? undefined : spec.quality / 100);
+  releaseCanvas(canvas);
+  const blob = await withTakenAt(encoded, takenAt);
+  return { blob, ext, mime, width: spec.width, height: spec.height };
 }

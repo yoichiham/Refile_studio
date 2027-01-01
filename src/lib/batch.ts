@@ -1,5 +1,15 @@
 export type BatchItemStatus = 'pending' | 'running' | 'done' | 'error';
 
+export const BATCH_BUSY_ERROR = '変換中はファイルを選び直せません。中止してから選んでください';
+
+/** 一覧に出す、1件ごとの状態。 */
+export const BATCH_STATUS_LABELS: Record<BatchItemStatus, string> = {
+  pending: '待機中',
+  running: '変換中…',
+  done: '完了',
+  error: '失敗',
+};
+
 export interface BatchItemResult {
   name: string;
   blob: Blob;
@@ -26,10 +36,11 @@ export interface RunBatchOptions<T> {
  * ファイル配列を1件ずつ逐次変換する（並列にすると HEIC 50MB×複数枚等で
  * デコード済みビットマップが同時にメモリへ乗り実機で落ちるため）。
  * 1件の失敗で全体を止めず、成功分だけ results に積み上げて続行する。
+ * convert には signal も渡す。途中で止められる変換は、signal.reason を投げて中止に応じる。
  */
 export async function runBatch<T extends { name: string }, R = BatchItemResult>(
   files: readonly T[],
-  convert: (file: T, index: number) => Promise<R>,
+  convert: (file: T, index: number, signal?: AbortSignal) => Promise<R>,
   options: RunBatchOptions<T> = {},
 ): Promise<BatchOutcome<R>> {
   const { onProgress, onStatus, signal } = options;
@@ -43,10 +54,15 @@ export async function runBatch<T extends { name: string }, R = BatchItemResult>(
     const file = files[i];
     onStatus?.(i, 'running');
     try {
-      const result = await convert(file, i);
+      const result = await convert(file, i, signal);
       results.push(result);
       onStatus?.(i, 'done');
     } catch (e) {
+      // 中止で止めた1件は失敗ではない。まだ変換していない状態に戻す
+      if (signal?.aborted && e === signal.reason) {
+        onStatus?.(i, 'pending');
+        return { results, failures, cancelled: true };
+      }
       failures.push({ fileName: file.name, message: e instanceof Error ? e.message : String(e) });
       onStatus?.(i, 'error');
     }
@@ -87,6 +103,13 @@ export function batchSummaryMessage(succeeded: number, failed: number): string {
     return `${total} 件中 ${failed} 件が失敗しました`;
   }
   return `${total} 件中 ${failed} 件が失敗しました（変換できた ${succeeded} 件のみダウンロードしました）`;
+}
+
+/** 途中で中止したときの案内。 */
+export function cancelledMessage(succeeded: number): string {
+  return succeeded > 0
+    ? `中止しました。変換できた ${succeeded} 件は保存できます`
+    : '中止しました。変換できたファイルはありません';
 }
 
 /** 一度に処理できる件数の上限を検証する。 */

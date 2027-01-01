@@ -4,6 +4,7 @@ export const AUDIO_TYPE_ERROR = '対応していない音声ファイル形式�
 export const AUDIO_SIZE_ERROR = 'ファイルサイズは100MB以下にしてください';
 export const AUDIO_DECODE_ERROR =
   'このファイル形式はお使いのブラウザでデコードできませんでした（Safari は FLAC 非対応）';
+export const AUDIO_ENCODE_ERROR = '変換に失敗しました';
 
 /** 音声の最大サイズ = 100MB（ちょうどは許可、超過はエラー）。 */
 export const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
@@ -59,48 +60,4 @@ export function floatTo16BitPCM(input: Float32Array): Int16Array {
     out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
   }
   return out;
-}
-
-/**
- * チャンネル別 Float32 PCM を 16bit PCM の WAV（RIFF/WAVE）バイト列に変換する。
- * チャンネルはフレーム単位でインターリーブする。
- */
-export function encodeWav(channels: Float32Array[], sampleRate: number): Uint8Array {
-  const numChannels = channels.length;
-  const numFrames = channels[0]?.length ?? 0;
-  const bytesPerSample = 2;
-  const blockAlign = numChannels * bytesPerSample;
-  const byteRate = sampleRate * blockAlign;
-  const dataSize = numFrames * blockAlign;
-  const buffer = new ArrayBuffer(44 + dataSize);
-  const view = new DataView(buffer);
-
-  const writeStr = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-  };
-
-  writeStr(0, 'RIFF');
-  view.setUint32(4, 36 + dataSize, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true); // fmt chunk size
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, byteRate, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, 16, true); // bitsPerSample
-  writeStr(36, 'data');
-  view.setUint32(40, dataSize, true);
-
-  let offset = 44;
-  for (let frame = 0; frame < numFrames; frame++) {
-    for (let ch = 0; ch < numChannels; ch++) {
-      const s = Math.max(-1, Math.min(1, channels[ch][frame]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-      offset += 2;
-    }
-  }
-
-  return new Uint8Array(buffer);
 }

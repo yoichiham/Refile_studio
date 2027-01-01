@@ -1,3 +1,6 @@
+/** 1ファイルずつのツールに、複数を渡されたときの案内（最初の1つだけ開く） */
+export const ONE_FILE_NOTE = 'このツールで一度に開けるのは1ファイルです。';
+
 export interface RejectedFile {
   name: string;
   message: string;

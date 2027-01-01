@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasToBlob, drawToCanvas, loadImageElement } from '../image';
-import { inspectImage, prepareImage, sniffImageType } from './image';
+import { inspectImage, prepareImage } from './image';
 
 // jsdom は画像を読み込めないため、読み込みと変換だけ差し替える
 vi.mock('../image', () => ({
@@ -24,19 +24,6 @@ beforeEach(() => {
     naturalHeight: 1500,
   } as HTMLImageElement);
   vi.mocked(canvasToBlob).mockResolvedValue(blob([...JPEG, 9]));
-});
-
-describe('sniffImageType', () => {
-  it('先頭のバイトで形式を見分ける', () => {
-    const sniff = (bytes: number[]) => sniffImageType(new Uint8Array(bytes));
-    expect(sniff(JPEG)).toBe('jpeg');
-    expect(sniff(PNG)).toBe('png');
-    expect(sniff(GIF)).toBe('gif');
-    expect(sniff(WEBP)).toBeNull();
-    expect(sniff(BMP)).toBeNull();
-    expect(sniff([])).toBeNull();
-    expect(sniff([0xff, 0xd8])).toBeNull();
-  });
 });
 
 describe('prepareImage', () => {

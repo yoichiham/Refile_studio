@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { batchSummaryMessage, runBatch, uniqueName, validateBatchCount } from './batch';
+import {
+  batchSummaryMessage,
+  cancelledMessage,
+  runBatch,
+  uniqueName,
+  validateBatchCount,
+} from './batch';
 
 interface Named {
   name: string;
@@ -84,6 +90,42 @@ describe('runBatch', () => {
     expect(result.cancelled).toBe(true);
   });
 
+  it('変換の途中で中止したら、その1件は失敗にせず待機中に戻す', async () => {
+    const files: Named[] = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
+    const controller = new AbortController();
+    const statuses: [number, string][] = [];
+    const result = await runBatch(
+      files,
+      async (f: Named, _index, signal) => {
+        if (f.name === 'b') {
+          controller.abort();
+          signal?.throwIfAborted();
+        }
+        return { name: f.name, blob: blob(f.name) };
+      },
+      { signal: controller.signal, onStatus: (index, status) => statuses.push([index, status]) },
+    );
+    expect(result.cancelled).toBe(true);
+    expect(result.failures).toEqual([]);
+    expect(result.results.map((r) => r.name)).toEqual(['a']);
+    expect(statuses.at(-1)).toEqual([1, 'pending']);
+  });
+
+  it('中止と同じときに起きた本当の失敗は、失敗として残す', async () => {
+    const files: Named[] = [{ name: 'a' }, { name: 'b' }];
+    const controller = new AbortController();
+    const result = await runBatch(
+      files,
+      async () => {
+        controller.abort();
+        throw new Error('壊れています');
+      },
+      { signal: controller.signal },
+    );
+    expect(result.cancelled).toBe(true);
+    expect(result.failures).toEqual([{ fileName: 'a', message: '壊れています' }]);
+  });
+
   it('逐次実行される（同時実行数が常に1）', async () => {
     const files: Named[] = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
     let concurrent = 0;
@@ -157,5 +199,15 @@ describe('validateBatchCount', () => {
 
   it('上限超過はエラー文言を返す', () => {
     expect(validateBatchCount(21, 20)).toBe('一度に処理できるのは20件までです');
+  });
+});
+
+describe('cancelledMessage', () => {
+  it('変換できた分があれば、保存できることを知らせる', () => {
+    expect(cancelledMessage(4)).toBe('中止しました。変換できた 4 件は保存できます');
+  });
+
+  it('1件もなければ、ないことを知らせる', () => {
+    expect(cancelledMessage(0)).toBe('中止しました。変換できたファイルはありません');
   });
 });

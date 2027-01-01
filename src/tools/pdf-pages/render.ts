@@ -1,42 +1,16 @@
-import { pdfjsLib } from '../../lib/pdfjs';
-import { PDF_LOAD_ERROR, PDF_PASSWORD_ERROR } from '../../lib/pdfErrors';
+import { openPdf } from '../../lib/pdfjs';
+import { renderPageThumbnail } from '../../lib/pdfThumbnail';
+import type { ThumbnailMaker } from '../../lib/reorder/useThumbnails';
 
-export interface PageThumbnail {
-  pageNumber: number;
-  thumbnail: string; // data URL
-}
+/** 縮小画像の長辺（px）。表示サイズ「大」（320px の枠）を、高解像度の画面で見ても粗くならない大きさ */
+const THUMB_EDGE = 640;
 
-function mapThumbError(e: unknown): Error {
-  const name = (e as { name?: string } | null)?.name;
-  return new Error(name === 'PasswordException' ? PDF_PASSWORD_ERROR : PDF_LOAD_ERROR);
-}
-
-/** PDF 各ページのサムネイル（data URL）を生成する（SPEC §6.7、§6.3 の pdfjs 基盤を流用）。 */
-export async function renderThumbnails(data: ArrayBuffer): Promise<PageThumbnail[]> {
-  let pdf;
-  try {
-    pdf = await pdfjsLib.getDocument({ data }).promise;
-  } catch (e) {
-    throw mapThumbError(e);
-  }
-
-  const pages: PageThumbnail[] = [];
-  try {
-    for (let n = 1; n <= pdf.numPages; n += 1) {
-      const page = await pdf.getPage(n);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: 140 / base.width });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error(PDF_LOAD_ERROR);
-      await page.render({ canvasContext: ctx, viewport }).promise;
-      pages.push({ pageNumber: n, thumbnail: canvas.toDataURL('image/jpeg', 0.7) });
-      page.cleanup();
-    }
-  } finally {
-    pdf.destroy();
-  }
-  return pages;
+/** PDF の各ページの縮小画像を作る（SPEC §6.7）。キーは元のページ番号。 */
+export async function openPageThumbnails(file: Blob): Promise<ThumbnailMaker<number>> {
+  const pdf = await openPdf(await file.arrayBuffer());
+  return {
+    make: (pageNumber) =>
+      renderPageThumbnail(pdf, pageNumber, (page) => THUMB_EDGE / Math.max(page.width, page.height)),
+    close: () => void pdf.destroy(),
+  };
 }

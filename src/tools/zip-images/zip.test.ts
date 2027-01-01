@@ -1,9 +1,22 @@
 import JSZip from 'jszip';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { bytesToBlob } from '../../lib/download';
-import { moveItems, planNames } from './logic';
+import { loadJSZip } from '../../lib/jszip';
+import { PART_LOAD_ERROR, PartLoadError } from '../../lib/part';
+import { moveItems } from '../../lib/reorder/logic';
+import { planNames } from './logic';
 import { TEST_DATE, makeZip, readBack } from './testZip';
 import { openZip } from './zip';
+
+vi.mock('../../lib/jszip', async (original) => {
+  const actual = await original<typeof import('../../lib/jszip')>();
+  return { loadJSZip: vi.fn(actual.loadJSZip) };
+});
+
+it('部品を読み込めないときは、ファイルのせいにしない', async () => {
+  vi.mocked(loadJSZip).mockRejectedValueOnce(new PartLoadError());
+  await expect(openZip(await makeZip({ '1.jpg': [1] }))).rejects.toThrow(PART_LOAD_ERROR);
+});
 
 it('Shift_JIS のフォルダ名を読め、UTF-8 で書き出す', async () => {
   const blob = await makeZip({ 'DIR/1.jpg': [1], 'DIR/2.jpg': [2] }, (n) =>

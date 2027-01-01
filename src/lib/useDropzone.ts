@@ -1,4 +1,5 @@
-import { useCallback, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useState, type DragEvent } from 'react';
+import { takeHandedOver } from './handOver';
 
 interface DropzoneProps {
   onDragOver: (e: DragEvent<HTMLElement>) => void;
@@ -17,6 +18,18 @@ interface UseDropzoneResult {
  */
 export function useDropzone(onFiles: (files: File[]) => void): UseDropzoneResult {
   const [isOver, setIsOver] = useState(false);
+
+  // ホームなどから渡されたファイルも、ここに落とされたものとして扱う
+  useEffect(() => {
+    // 開発時は、画面が用意された直後に一度片付けられる（StrictMode）。落ち着いてから受け取る
+    const timer = setTimeout(() => {
+      const files = takeHandedOver();
+      if (files.length > 0) onFiles(files);
+    });
+    return () => clearTimeout(timer);
+    // 開いたときに1度だけ見る
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onDragOver = useCallback((e: DragEvent<HTMLElement>) => {
     e.preventDefault();

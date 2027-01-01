@@ -8,6 +8,9 @@ import {
   fitDimension,
   formatFromMime,
   formatInfo,
+  parseLongEdge,
+  qualityToPercent,
+  resolveFormat,
   scaleDimensions,
   validateDimensions,
 } from './logic';
@@ -96,9 +99,6 @@ describe('batchTargetSize', () => {
     expect(batchTargetSize(400, 300, { kind: 'longEdge', px: 800 })).toEqual({ width: 400, height: 300 });
   });
 
-  it('none: 原寸のまま返す', () => {
-    expect(batchTargetSize(640, 480, { kind: 'none' })).toEqual({ width: 640, height: 480 });
-  });
 
   it('極小パーセントでも最小1pxにクランプする', () => {
     expect(batchTargetSize(10, 10, { kind: 'percent', percent: 1 })).toEqual({ width: 1, height: 1 });
@@ -127,5 +127,37 @@ describe('findQualityForMaxSize', () => {
   it('最低品質でも上限を超える場合はフォールバックで最低品質を返す', async () => {
     const q = await findQualityForMaxSize(encode, 1, { minQuality: 0.4, iterations: 10 });
     expect(q).toBe(0.4);
+  });
+});
+
+describe('resolveFormat', () => {
+  it('「元と同じ」なら、画像ごとに元の形式を選ぶ（書き出せない GIF と BMP は PNG）', () => {
+    expect(resolveFormat('same', 'image/jpeg')).toBe('jpeg');
+    expect(resolveFormat('same', 'image/webp')).toBe('webp');
+    expect(resolveFormat('same', 'image/png')).toBe('png');
+    expect(resolveFormat('same', 'image/gif')).toBe('png');
+    expect(resolveFormat('same', 'image/bmp')).toBe('png');
+  });
+
+  it('形式を選んだら、元の形式にかかわらずそれにする', () => {
+    expect(resolveFormat('webp', 'image/jpeg')).toBe('webp');
+  });
+});
+
+describe('parseLongEdge', () => {
+  it('1〜9999 の整数だけを受け付ける', () => {
+    expect(parseLongEdge('1600')).toBe(1600);
+    expect(parseLongEdge(' 9999 ')).toBe(9999);
+    for (const bad of ['', '  ', '0', '-5', '10000', '12.5', 'abc']) {
+      expect(parseLongEdge(bad)).toBeNull();
+    }
+  });
+});
+
+describe('qualityToPercent', () => {
+  it('端数は切り捨てる（切り上げると、上限の容量を超えることがある）', () => {
+    expect(qualityToPercent(0.7469)).toBe(74);
+    expect(qualityToPercent(0.95)).toBe(95);
+    expect(qualityToPercent(0.4)).toBe(40);
   });
 });

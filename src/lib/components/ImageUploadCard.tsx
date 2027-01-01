@@ -1,3 +1,4 @@
+import { IMAGE_ACCEPT } from '../validation';
 import { Dropzone } from './Dropzone';
 
 interface ImageUploadCardProps {
@@ -5,17 +6,18 @@ interface ImageUploadCardProps {
   selectedLabel?: string;
   onFiles: (files: File[]) => void;
   onClear: () => void;
+  clearDisabled?: boolean;
 }
 
 /** 画像変換の受け取り枠。見た目と動きは他のツールと同じ Dropzone に任せる。 */
 export function ImageUploadCard(props: ImageUploadCardProps) {
   return (
     <Dropzone
-      accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"
+      accept={IMAGE_ACCEPT}
       multiple
       icon="image"
       label="画像をドラッグ&ドロップ、またはクリックして選択（複数可）"
-      hint="PNG / JPEG / WebP / GIF / BMP（最大10MB）"
+      hint="PNG / JPEG / WebP / GIF / BMP（最大50MB）"
       {...props}
     />
   );

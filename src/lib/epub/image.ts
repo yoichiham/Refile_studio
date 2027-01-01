@@ -1,26 +1,12 @@
 import { canvasToBlob, drawToCanvas, loadImageElement } from '../image';
-import type { EpubImageType, EpubPage } from './logic';
+import { sniffImageType } from '../photo/imageType';
+import type { EpubPage } from './logic';
 import { type Margins, findMargins, planTrim } from './trim';
 
 const JPEG_QUALITY = 0.92;
 /** 余白は、長辺をこの大きさまで縮めた画像で調べる。 */
 const INSPECT_EDGE = 1000;
 const WHITE = '#ffffff';
-
-const SIGNATURES: [EpubImageType, number[]][] = [
-  ['jpeg', [0xff, 0xd8, 0xff]],
-  ['png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
-  ['gif', [0x47, 0x49, 0x46, 0x38]],
-];
-
-/**
- * 画像の形式を中身で見分ける。拡張子と中身が違うファイルがあり、
- * 形式を間違えて書くと EPUB の規格違反になるため。null は変換が必要な形式。
- */
-export function sniffImageType(bytes: Uint8Array): EpubImageType | null {
-  const match = SIGNATURES.find(([, signature]) => signature.every((b, i) => bytes[i] === b));
-  return match ? match[0] : null;
-}
 
 /**
  * EPUB に入れる画像と寸法を用意する。JPEG・PNG・GIF は、余白を切らない限り中身を変えない。
